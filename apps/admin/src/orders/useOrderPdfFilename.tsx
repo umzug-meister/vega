@@ -57,7 +57,9 @@ export function useOrderPdfFilename(
         filename: (order.pdfFilename ?? order.defaultPdfFilename).replace(/\.pdf$/iu, ""),
         previousFilename: order.pdfFilename ?? null,
       });
-      return await new Promise<boolean>((done) => { resolve.current = done; });
+      const { promise, resolve: settle } = Promise.withResolvers<boolean>();
+      resolve.current = settle;
+      return await promise;
     } catch (reason) {
       if (signal.aborted) return false;
       throw reason;

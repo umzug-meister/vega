@@ -114,6 +114,13 @@ export function AddressFields({
               required
               label="Straße und Hausnummer"
               size="small"
+              slotProps={{
+                ...params.slotProps,
+                htmlInput: {
+                  ...params.slotProps.htmlInput,
+                  autoComplete: "street-address",
+                },
+              }}
             />
           )}
         />
@@ -122,6 +129,7 @@ export function AddressFields({
         <Field
           required
           label="PLZ"
+          autoComplete="postal-code"
           value={address.postalCode}
           onChange={(event) => update({ postalCode: event.target.value })}
         />
@@ -130,6 +138,7 @@ export function AddressFields({
         <Field
           required
           label="Ort"
+          autoComplete="address-level2"
           value={address.city}
           onChange={(event) => update({ city: event.target.value })}
         />

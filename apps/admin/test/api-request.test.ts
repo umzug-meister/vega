@@ -38,12 +38,12 @@ test("admin API requests forward an optional abort signal", async (context) => {
   assert.equal(calls[0]!.init?.signal, controller.signal);
 });
 
-test("admin API requests preserve response, issue, network, and JSON error behavior", async (context) => {
+test("admin API requests preserve response, issue, network, and non-JSON error behavior", async (context) => {
   const originalFetch = globalThis.fetch;
   context.after(() => { globalThis.fetch = originalFetch; });
 
   globalThis.fetch = async () => Response.json({ data: { value: 1 } }, { status: 500 });
-  await assert.rejects(apiRequest("/broken"), { message: "Die Anfrage ist fehlgeschlagen." });
+  await assert.rejects(apiRequest("/broken"), { message: "Die Anfrage ist fehlgeschlagen (HTTP 500)." });
 
   globalThis.fetch = async () => Response.json({ error: { message: "Serverfehler" } }, { status: 400 });
   await assert.rejects(apiRequest("/broken"), { message: "Serverfehler" });
@@ -58,5 +58,14 @@ test("admin API requests preserve response, issue, network, and JSON error behav
   await assert.rejects(apiRequest("/broken"), { message: "network" });
 
   globalThis.fetch = async () => new Response("not-json");
-  await assert.rejects(apiRequest("/broken"), SyntaxError);
+  await assert.rejects(apiRequest("/broken"), { message: "Die Anfrage ist fehlgeschlagen (HTTP 200)." });
+
+  globalThis.fetch = async () => new Response(null, { status: 204 });
+  await assert.rejects(apiRequest("/broken", "DELETE"), { message: "Die Anfrage ist fehlgeschlagen (HTTP 204)." });
+
+  globalThis.fetch = async () => new Response("<!doctype html><h1>Bad Gateway</h1>", {
+    status: 502,
+    headers: { "Content-Type": "text/html" },
+  });
+  await assert.rejects(apiRequest("/broken"), { message: "Die Anfrage ist fehlgeschlagen (HTTP 502)." });
 });
