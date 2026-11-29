@@ -7,7 +7,7 @@ import { CatalogCrudPage, type CatalogColumn, type CatalogField } from "./Catalo
 import { useCatalogCollection } from "./useCatalogCollection.js";
 
 export function furnitureCategoryChoices(categories: CatalogCategoryDto[]) {
-  return [...categories].sort((first, second) => first.sort - second.sort || first.id - second.id).map(({ id, name }) => ({ value: id, label: name }));
+  return categories.toSorted((first, second) => first.sort - second.sort || first.id - second.id).map(({ id, name }) => ({ value: id, label: name }));
 }
 
 export const furnitureDefaults = { name: "", categoryIds: [], volume: 0, step: 1, sortOrder: 0 };

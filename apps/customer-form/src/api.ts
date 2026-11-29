@@ -24,15 +24,23 @@ export async function request<T>(
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     ...(signal ? { signal } : {}),
   });
-  const result = (await response.json()) as {
+  const text = await response.text();
+  let result: {
     data?: T;
     error?: { message?: string; issues?: Array<{ message: string }> };
-  };
+  } = {};
+  if (text) {
+    try {
+      result = JSON.parse(text) as typeof result;
+    } catch {
+      // Non-JSON body (e.g. a proxy error page); fall back to the status message.
+    }
+  }
   if (!response.ok)
     throw new Error(
       result.error?.issues?.[0]?.message ??
         result.error?.message ??
-        "Die Anfrage konnte nicht verarbeitet werden.",
+        `Die Anfrage konnte nicht verarbeitet werden (HTTP ${response.status}).`,
     );
   if (result.data === undefined)
     throw new Error("Die Serverantwort ist unvollständig.");

@@ -21,8 +21,26 @@ export function WorldClocks() {
   const [now, setNow] = useState(() => new Date());
 
   useEffect(() => {
-    const timer = window.setInterval(() => setNow(new Date()), 1000);
-    return () => window.clearInterval(timer);
+    let timer: number | undefined;
+    const tick = () => setNow(new Date());
+    const stop = () => {
+      if (timer !== undefined) {
+        window.clearInterval(timer);
+        timer = undefined;
+      }
+    };
+    const sync = () => {
+      stop();
+      if (document.visibilityState !== "visible") return;
+      tick();
+      timer = window.setInterval(tick, 1000);
+    };
+    sync();
+    document.addEventListener("visibilitychange", sync);
+    return () => {
+      stop();
+      document.removeEventListener("visibilitychange", sync);
+    };
   }, []);
 
   return (
