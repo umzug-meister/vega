@@ -75,6 +75,16 @@ und Quellpositionen innerhalb des Servercodes. Fehlernachrichten, Stack-Text,
 Fehler-Properties werden nicht geloggt. Für die Diagnose Antwort-`requestId` und
 Logeintrag korrelieren; keine sensiblen Werte nachträglich in Logs aufnehmen.
 
+`MaxListenersExceededWarning: ... 11 error/close listeners added to
+[PassThrough]` stammte aus `@google-cloud/storage` 8.x: Gestreamte Downloads
+liefen dort über `teeny-request`, das zusammen mit `node-fetch` und dem Aufrufer
+mehrere `stream.pipeline`-Listener auf denselben `PassThrough` legte. Storage 9
+nutzt den gaxios-Transport ohne diese Kette; der Upload-Pfad bleibt bei
+Storage 9 oder neuer. `lsnode: no request in 300 seconds, exit.` ist kein
+App-Fehler, sondern der Idle-Timeout des Hostinger-/LiteSpeed-Runners: Der
+Prozess beendet sich nach fünf Minuten ohne Anfrage und wird bei der nächsten
+Anfrage neu gestartet.
+
 ### Hostinger-Reverse-Proxy
 
 Betreiberentscheidung vom 2026-10-18: Express verwendet ausdrücklich
