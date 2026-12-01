@@ -4,36 +4,37 @@ import { loadConfig } from "./config.js";
 import { createConfiguredMailService } from "./mail/configured-mail-service.js";
 import { resolveMaintenanceLimit, runMailMaintenance } from "./mail/mail-maintenance.js";
 import { runArchiveMaintenance } from "./maintenance/archive-maintenance.js";
+import { runCron, type CronLogger } from "./cron-runner.js";
 
-async function runCron(): Promise<void> {
-  let failed = false;
-
-  try {
-    const result = await runArchiveMaintenance();
-    console.info(JSON.stringify({ event: "archive-maintenance", ...result }));
-  } catch {
-    failed = true;
-    console.error(JSON.stringify({ event: "archive-maintenance-failed", code: "ARCHIVE_MAINTENANCE_FAILED" }));
-  }
-
-  try {
-    const config = loadConfig();
-    const mailService = createConfiguredMailService(config);
-    if (!mailService) throw new Error("Mail transport is not configured.");
-
-    const limit = resolveMaintenanceLimit(process.env.MAIL_MAINTENANCE_LIMIT);
-    const result = await runMailMaintenance(mailService, limit);
-    console.info(JSON.stringify({ event: "mail-maintenance", ...result, limit }));
-  } catch {
-    failed = true;
-    console.error(JSON.stringify({ event: "mail-maintenance-failed", code: "MAIL_MAINTENANCE_FAILED" }));
-  }
-
-  process.exitCode = failed ? 1 : 0;
-}
+const log: CronLogger = (event, fields = {}) => {
+  console.info(
+    JSON.stringify({ timestamp: new Date().toISOString(), event, ...fields }),
+  );
+};
 
 try {
-  await runCron();
+  const ok = await runCron(
+    {
+      archive: (onProgress) =>
+        runArchiveMaintenance(new Date(), undefined, onProgress),
+      mail: async (onProgress) => {
+        const config = loadConfig();
+        const mailService = createConfiguredMailService(config);
+        if (!mailService) throw new Error("Mail transport is not configured.");
+
+        const limit = resolveMaintenanceLimit(process.env.MAIL_MAINTENANCE_LIMIT);
+        const result = await runMailMaintenance(
+          mailService,
+          limit,
+          undefined,
+          onProgress,
+        );
+        return { ...result, limit };
+      },
+    },
+    log,
+  );
+  process.exitCode = ok ? 0 : 1;
 } finally {
   await prisma.$disconnect();
 }

@@ -19,6 +19,15 @@ export interface ArchiveMaintenanceResult {
   reminderEvents: number;
 }
 
+export interface ArchiveMaintenanceProgress {
+  step: "reminder-events" | "credit-notes" | "invoices" | "orders";
+  deleted: number;
+}
+
+export type ArchiveProgressReporter = (
+  progress: ArchiveMaintenanceProgress,
+) => void;
+
 const prismaPurgeOperations: PurgeOperations = {
   deleteOrders: (where) => prisma.order.deleteMany({ where }),
   deleteInvoices: (where) => prisma.invoice.deleteMany({ where }),
@@ -30,15 +39,20 @@ const prismaPurgeOperations: PurgeOperations = {
 export async function runArchiveMaintenance(
   now = new Date(),
   operations: PurgeOperations = prismaPurgeOperations,
+  onProgress?: ArchiveProgressReporter,
 ): Promise<ArchiveMaintenanceResult> {
   const where: PurgeWhere = { archivedAt: { not: null }, purgeAt: { lte: now } };
 
   // Child finance records first; invoice relations use SET NULL and order relations
   // are intentionally preserved as snapshots when an order is purged.
   const reminderEvents = await operations.deleteReminderEvents(where);
+  onProgress?.({ step: "reminder-events", deleted: reminderEvents.count });
   const creditNotes = await operations.deleteCreditNotes(where);
+  onProgress?.({ step: "credit-notes", deleted: creditNotes.count });
   const invoices = await operations.deleteInvoices(where);
+  onProgress?.({ step: "invoices", deleted: invoices.count });
   const orders = await operations.deleteOrders(where);
+  onProgress?.({ step: "orders", deleted: orders.count });
 
   return {
     orders: orders.count,

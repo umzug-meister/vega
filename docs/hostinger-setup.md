@@ -346,15 +346,30 @@ unterstützt:
   `CORS_ALLOWED_ORIGINS`, `HOSTINGER_MAIL_API_TOKEN` und
   `HOSTINGER_MAILBOX_RESOURCE_ID`.
 
-Cron-Umgebungen erben App-Variablen nicht zwingend. Nutze dafür hPanel-
-Runtime-/Cron-Secrets, wenn verfügbar; Secrets nicht in den Cron-Befehl
-schreiben. Vor Aktivierung den Befehl einmal manuell im Zielverzeichnis mit
-dem tatsächlichen Cron-Umgebungskontext ausführen. Erwartet werden zwei
-JSON-Zeilen: `archive-maintenance` mit den Zählern für Orders, Rechnungen,
-Gutschriften und Mahnungen sowie `mail-maintenance` mit `sent`, `failed`,
-`unknown` und `limit`. Exit-Code 0 bedeutet nur, dass beide Läufe
-abgeschlossen wurden. `unknown > 0` erfordert Betreiberprüfung; solche
-Einträge werden nicht automatisch erneut versandt.
+Cron-Umgebungen erben App-Variablen nicht zwingend. Im Hostinger-Node-Layout
+liefert Hostinger die Runtime-Werte unter
+`/home/<user>/domains/<domain>/hbuilds/config/.env`; der Cron-Befehl lautet
+dort z. B.
+`/opt/alt/alt-nodejs24/root/bin/node --env-file=/home/<user>/domains/<domain>/hbuilds/config/.env /home/<user>/domains/<domain>/hbuilds/current/nodejs/scripts/cron.js`.
+Fehlt die Datei, zuerst die Environment-Variablen im hPanel setzen und die
+Node-App neu deployen. `node: .../hbuilds/config/.env: not found` ist dieser
+fehlende Pfad, kein Anwendungsfehler. Secrets nicht in den Cron-Befehl
+schreiben; `--env-file-if-exists` verdeckt fehlende Pflichtwerte und ist für
+den Betrieb nicht geeignet.
+
+Vor Aktivierung den Befehl einmal manuell im Zielverzeichnis mit dem
+tatsächlichen Cron-Umgebungskontext ausführen. Jeder Lauf schreibt JSON-Zeilen
+nach stdout: `cron-start` (PID, Node-Version, Arbeitsverzeichnis), `cron-step`
+je Phase, `archive-maintenance-progress` je Purge-Schritt,
+`mail-maintenance-progress` je verarbeiteter Mail, die Ergebniszeilen
+`archive-maintenance` (Orders, Rechnungen, Gutschriften, Mahnungen) und
+`mail-maintenance` (`sent`, `failed`, `unknown`, `limit`) sowie abschließend
+`cron-result` mit `ok` und `durationMs`. Bei Fehlern erscheint
+`<phase>-failed` mit festem `code` sowie sicheren `errorName`/`errorCode`-
+Werten; Fehlermeldungen, Stack-Traces und Mailinhalte werden nicht geloggt.
+Progress-Zeilen können ausbleiben, wenn nichts fällig ist. Exit-Code 0 bedeutet
+nur, dass beide Läufe abgeschlossen wurden. `unknown > 0` erfordert
+Betreiberprüfung; solche Einträge werden nicht automatisch erneut versandt.
 
 Dieser Lauf bearbeitet **Mail-Retries und Order-/Finanzbeleg-Purges**. Die
 Purges verarbeiten nur archivierte Datensätze, deren gespeichertes `purgeAt`

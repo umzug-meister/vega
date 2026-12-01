@@ -227,9 +227,19 @@ export interface MailMaintenanceResult {
   unknown: number;
 }
 
+export interface MailMaintenanceProgress {
+  processed: number;
+  total: number;
+  sent: number;
+  failed: number;
+}
+
+export type MailProgressReporter = (progress: MailMaintenanceProgress) => void;
+
 export async function deliverDueOutboxMail(
   mailService: MailService,
   limit = 25,
+  onProgress?: MailProgressReporter,
 ): Promise<MailMaintenanceResult> {
   await recoverStaleMailClaims();
   const due = await prisma.emailOutbox.findMany({
@@ -243,6 +253,7 @@ export async function deliverDueOutboxMail(
   });
   let sent = 0;
   let failed = 0;
+  let processed = 0;
   for (const { id } of due) {
     try {
       if ((await deliverOutboxMail(id, mailService)) === "sent") sent += 1;
@@ -250,6 +261,8 @@ export async function deliverDueOutboxMail(
       if (!(error instanceof MailDeliveryError)) throw error;
       failed += 1;
     }
+    processed += 1;
+    onProgress?.({ processed, total: due.length, sent, failed });
   }
   const unknown = await prisma.emailOutbox.count({
     where: { status: "UNKNOWN" },

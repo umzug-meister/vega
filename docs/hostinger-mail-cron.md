@@ -69,7 +69,9 @@ ausdrücklich ein neuer Entwurf mit neuer Kennung gestartet werden.
    `SENDING`, `attempts+1`) macht parallele Läufe idempotent.
 2. **Arbeitsverzeichnis:** Repository-Root des Vega-Deployments (mit
    `package.json`, `scripts/cron.js` und `apps/server/dist/`).
-3. **Befehl (nach `npm run build`):** `node scripts/cron.js`.
+3. **Befehl (nach `npm run build`):** `node scripts/cron.js`. Im
+   Hostinger-Node-Layout den vollständigen Node-Pfad und `--env-file` gemäß
+   `hostinger-setup.md` Abschnitt 8 verwenden.
 4. **Umgebung:** exakt dieselben serverseitigen Runtime-Variablen wie für den
    App-Prozess, mindestens:
    `DATABASE_URL`, `BETTER_AUTH_SECRET` (≥ 32 Zeichen), `APP_BASE_URL`,
@@ -80,9 +82,10 @@ ausdrücklich ein neuer Entwurf mit neuer Kennung gestartet werden.
 
 ## Verifikation (Release-Nachweis)
 
-1. Einmal manuell im Zielverzeichnis starten und beide JSON-Zeilen prüfen:
-   `archive-maintenance` mit Purge-Zählern und `mail-maintenance` mit
-   `sent`, `failed`, `unknown` und `limit`.
+1. Einmal manuell im Zielverzeichnis starten und die JSON-Zeilen prüfen:
+   `cron-start`, `cron-step`, `*-progress`, `archive-maintenance` mit
+   Purge-Zählern, `mail-maintenance` mit `sent`, `failed`, `unknown` und
+   `limit` sowie `cron-result` mit `ok` und `durationMs`.
 2. In der Datenbank prüfen, dass fällige `EmailOutbox`-Einträge auf `SENT`
    wechseln und genau ein `EmailEvent` je Eintrag entsteht.
 3. Cron-Protokoll des Hostings prüfen: regelmäßige `0`-Exits, keine `1`-Exits;

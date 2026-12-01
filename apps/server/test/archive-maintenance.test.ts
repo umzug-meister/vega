@@ -12,8 +12,15 @@ test("archive maintenance deletes only due archived records in dependency-safe o
     deleteOrders: async () => { calls.push("orders"); return { count: 4 }; },
   };
 
-  const result = await runArchiveMaintenance(now, operations);
+  const progress: Array<{ step: string; deleted: number }> = [];
+  const result = await runArchiveMaintenance(now, operations, (entry) => progress.push(entry));
 
   assert.deepEqual(calls, ["reminders", "credit-notes", "invoices", "orders"]);
+  assert.deepEqual(progress, [
+    { step: "reminder-events", deleted: 1 },
+    { step: "credit-notes", deleted: 2 },
+    { step: "invoices", deleted: 3 },
+    { step: "orders", deleted: 4 },
+  ]);
   assert.deepEqual(result, { orders: 4, invoices: 3, creditNotes: 2, reminderEvents: 1 });
 });

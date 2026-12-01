@@ -20,6 +20,7 @@ import {
   createProfileEmailRateLimit,
 } from "./http-rate-limit.js";
 import type { AppConfig } from "./config.js";
+import { isSafeDiagnosticCode } from "./error-diagnostics.js";
 import { prisma } from "./prisma.js";
 import {
   meetsPasswordPolicy,
@@ -853,15 +854,6 @@ function failureLogMessage(
   return details.length > 0
     ? `request failed: ${failure.code} (${details.join(", ")})`
     : `request failed: ${failure.code}`;
-}
-
-function isSafeDiagnosticCode(code: string): boolean {
-  return (
-    /^P\d{4}$/u.test(code) ||
-    /^ER_[A-Z0-9_]{1,60}$/u.test(code) ||
-    /^ERR_[A-Z0-9_]{1,60}$/u.test(code) ||
-    /^E[A-Z0-9_]{3,60}$/u.test(code)
-  );
 }
 
 function safeRequestPath(url: string): string {

@@ -215,7 +215,12 @@ test("permanent rejections stop, known-not-sent transient errors back off and la
   assert.ok(f.rows()[1]!.nextAttemptAt.getTime() >= before + 60_000);
   assert.ok(f.rows()[1]!.nextAttemptAt.getTime() < before + 65_000);
   f.rows()[1]!.nextAttemptAt = new Date(0);
-  assert.deepEqual(await deliverDueOutboxMail(success()), { sent: 1, failed: 0, unknown: 0 });
+  const progress: Array<{ processed: number; total: number; sent: number; failed: number }> = [];
+  assert.deepEqual(
+    await deliverDueOutboxMail(success(), 25, (entry) => progress.push(entry)),
+    { sent: 1, failed: 0, unknown: 0 },
+  );
+  assert.deepEqual(progress, [{ processed: 1, total: 1, sent: 1, failed: 0 }]);
   assert.equal(f.rows()[0]!.status, "REJECTED");
 });
 
