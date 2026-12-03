@@ -13,9 +13,12 @@ const options = {
   },
 };
 
-// Use Node's streams so hosting runtimes can intercept writes.
-const stdout = pino(options, process.stdout);
-const stderr = pino(options, process.stderr);
+// Hostinger's LiteSpeed runner captures console calls, not raw stream writes.
+const consoleDestination = (method) => ({
+  write: (line) => console[method](line.endsWith("\n") ? line.slice(0, -1) : line),
+});
+const stdout = pino(options, consoleDestination("log"));
+const stderr = pino(options, consoleDestination("error"));
 
 export function createLogger(component, { stream, diagnostic = false } = {}) {
   const root = stream ? pino(options, stream) : diagnostic ? stderr : stdout;

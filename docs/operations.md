@@ -68,9 +68,10 @@ mit `timestamp` (UTC/ISO 8601), `level` (Pino: `30` Info, `40` Warnung,
 {"level":30,"time":1796328000000,"timestamp":"2026-12-03T20:00:00.000Z","service":"vega","component":"cron","event":"cron-result","runId":"<uuid>","ok":true,"durationMs":28,"archive":{"orders":0,"invoices":0,"creditNotes":0,"reminderEvents":0},"mail":{"sent":0,"failed":0,"unknown":0,"limit":25}}
 ```
 
-Server, HTTP und Cron schreiben über `process.stdout` in das normale App-Log.
-Diagnoseausgaben auf stderr verwenden `process.stderr`. Die Node-Streams werden
-direkt an Pino übergeben, damit Hosting-Runner die Ausgaben mitschneiden können.
+Server, HTTP und Cron schreiben über `console.log` (stdout) in das normale
+App-Log, Diagnoseausgaben über `console.error` (stderr). Hostingers
+LiteSpeed-Runner zeigt direkte Schreibzugriffe auf Dateideskriptoren oder
+Streams nicht an; Pino nutzt deshalb die Konsole als Ziel.
 Erfolgreiche HTTP-Requests werden standardmäßig nicht geloggt. Bei der Mail-Recovery
 bleiben die maschinenlesbaren Ergebnisse auf stdout und Fehler auf stderr;
 Ereignisnamen, Nutzdatenfelder und Exit-Codes ändern sich nicht. Für
