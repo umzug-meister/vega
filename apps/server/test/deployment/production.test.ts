@@ -107,6 +107,22 @@ test("Hostinger's require entrypoint serves API, both frontends and absolute loa
   assert.ok(!records.some((record) => record.event === "http-request-completed"));
 });
 
+test("JSON logs reach a host's stdout and stderr stream capture", () => {
+  const cwd = new URL("../../../../", import.meta.url);
+  const result = spawnSync(process.execPath, ["--input-type=commonjs", "-e", `
+    const writeStdout = process.stdout.write.bind(process.stdout);
+    process.stdout.write = process.stderr.write.bind(process.stderr);
+    process.stderr.write = writeStdout;
+    const { createLogger } = require("@vega/logging");
+    createLogger("server").info({ event: "stream-capture-info" });
+    createLogger("db", { diagnostic: true }).warn({ event: "stream-capture-diagnostic" });
+  `], { cwd, encoding: "utf8", timeout: 5000 });
+  assert.ifError(result.error);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(JSON.parse(result.stderr).event, "stream-capture-info");
+  assert.equal(JSON.parse(result.stdout).event, "stream-capture-diagnostic");
+});
+
 test("startup logs identify invalid settings without emitting their values", () => {
   const cwd = new URL("../../../../", import.meta.url);
   const confidential = "synthetic-private-config-value";

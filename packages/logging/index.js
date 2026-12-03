@@ -13,8 +13,9 @@ const options = {
   },
 };
 
-const stdout = pino(options, pino.destination({ dest: 1, sync: true }));
-const stderr = pino(options, pino.destination({ dest: 2, sync: true }));
+// Use Node's streams so hosting runtimes can intercept writes.
+const stdout = pino(options, process.stdout);
+const stderr = pino(options, process.stderr);
 
 export function createLogger(component, { stream, diagnostic = false } = {}) {
   const root = stream ? pino(options, stream) : diagnostic ? stderr : stdout;
