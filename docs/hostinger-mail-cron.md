@@ -1,6 +1,6 @@
-# Hostinger-Cron: Archivbereinigung und Mail-Outbox-Retry
+# App-interner Wartungslauf: Archivbereinigung und Mail-Outbox-Retry
 
-**Stand:** 2026-10-16
+**Stand:** 2026-12-03
 **Geltung:** Order-/Finanzarchiv-Purges sowie Retry für alle Mails der Outbox
 (Anfrage-Benachrichtigungen und In-App-Versand).
 **Prinzip:** Öffentliche Anfragen werden sofort beantwortet (`201 { orderNumber }`);
@@ -11,7 +11,9 @@ Es gibt keinen öffentlichen Wartungsendpunkt und keinen zweiten Mail-Service.
 
 ## Was der Lauf tut
 
-- Der Einstieg `scripts/cron.js` startet `apps/server/dist/cron.js`; dieser ruft
+- Der produktive Node-App-Prozess startet den Scheduler nach dem Serverstart.
+  Alle fünf
+  Minuten zwischen 05:00 und 23:00 Uhr Europe/Berlin ruft derselbe Wartungslauf
   `deliverDueOutboxMail()` für `PENDING`/`FAILED` mit
   `nextAttemptAt <= now`, max. `MAIL_MAINTENANCE_LIMIT`, Default 25, Cap 200).
 - Derselbe Lauf löscht Orders mit `archivedAt` und fälligem `purgeAt` (60 Tage)
@@ -38,10 +40,10 @@ Es gibt keinen öffentlichen Wartungsendpunkt und keinen zweiten Mail-Service.
   Inhalte, Token oder Providerantworten.
 - `failed` zählt fehlgeschlagene Versuche dieses Laufs, einschließlich
   neuer unklarer Ergebnisse. `unknown` zählt alle aktuell ungeklärten
-  Einträge. Exit-Code `0` bedeutet nur: Lauf abgeschlossen, **nicht**
-  „alle Mails gesendet“. `unknown > 0` verlangt Betreiberprüfung.
-  Exit-Code `1` = Crash oder Mailtransport nicht
-  konfiguriert.
+  Einträge. Beim manuellen CLI-Lauf bedeutet Exit-Code `0` nur: Lauf
+  abgeschlossen, **nicht** „alle Mails gesendet“; Exit-Code `1` signalisiert
+  einen Fehler. Im App-Prozess wird das Ergebnis über `cron-result` mit
+  `ok` protokolliert, ohne den Webserver zu beenden.
 
 Der automatische Providerabgleich ist nicht enthalten; für `UNKNOWN` gibt es
 die unten beschriebene manuelle Recovery.
@@ -61,35 +63,37 @@ Erst nach `NOT_QUEUED`, sicherer Ablehnung oder abgeschlossenem Versand darf
 ausdrücklich ein neuer Entwurf mit neuer Kennung gestartet werden.
 `SENDING`, `RETRY_SCHEDULED` und `UNKNOWN` erlauben keinen neuen Versand.
 
-## Was auf Hostinger anzulegen ist
+## Ausführung im App-Prozess
 
-1. **Genau ein wiederkehrender Cron-Job**, mindestens täglich (z. B. früh
-   morgens Europe/Berlin). Wer schnellere Mail-Retries will, darf häufiger
-   laufen lassen (z. B. stündlich); der Claim (`PENDING`/`FAILED` →
-   `SENDING`, `attempts+1`) macht parallele Läufe idempotent.
-2. **Arbeitsverzeichnis:** Repository-Root des Vega-Deployments (mit
-   `package.json`, `scripts/cron.js` und `apps/server/dist/`).
-3. **Befehl (nach `npm run build`):** `node scripts/cron.js`. Im
-   Hostinger-Node-Layout den vollständigen Node-Pfad und `--env-file` gemäß
-   `hostinger-setup.md` Abschnitt 8 verwenden.
-4. **Umgebung:** exakt dieselben serverseitigen Runtime-Variablen wie für den
-   App-Prozess, mindestens:
-   `DATABASE_URL`, `BETTER_AUTH_SECRET` (≥ 32 Zeichen), `APP_BASE_URL`,
-   `HOSTINGER_MAIL_API_TOKEN`, `HOSTINGER_MAILBOX_RESOURCE_ID`.
-   Optional: `MAIL_MAINTENANCE_LIMIT` (1–200, Default 25).
-   Keine Secrets in die Cron-Befehlszeile schreiben; keine Ausgaben mit
-   Mailinhalten aufbewahren.
+Ein eigener Job im hPanel ist nicht anzulegen. Der Scheduler läuft im
+Webserver-Prozess auf den nächsten Fünf-Minuten-Zeitpunkt ausgerichtet und
+führt Jobs von 05:00 bis einschließlich 22:55 Uhr Europe/Berlin aus. Er nutzt
+die serverseitige Runtime-Konfiguration der App:
+`DATABASE_URL`, `BETTER_AUTH_SECRET` (≥ 32 Zeichen), `APP_BASE_URL`,
+`HOSTINGER_MAIL_API_TOKEN` und `HOSTINGER_MAILBOX_RESOURCE_ID`.
+Optional: `MAIL_MAINTENANCE_LIMIT` (1–200, Default 25).
+
+Der Prozess muss dauerhaft laufen. Nach Neustarts setzt der Scheduler beim
+nächsten Zeitfenster fort; fällige Datensätze werden durch ihre
+`purgeAt`- bzw. `nextAttemptAt`-Bedingungen weiterhin erkannt. Die aktuelle
+Bereitstellung verwendet eine App-Instanz. Bei einer Skalierung auf mehrere
+Instanzen ist vorab eine verteilte Scheduler-Sperre erforderlich.
+
+`node scripts/cron.js` bleibt für einen manuellen einmaligen Lauf verfügbar,
+etwa zur Verifikation. Dieser CLI-Aufruf verwendet dieselbe Runtime-
+Konfiguration, ist aber nicht zusätzlich im Hosting zu planen.
 
 ## Verifikation (Release-Nachweis)
 
-1. Einmal manuell im Zielverzeichnis starten und die JSON-Zeilen prüfen:
-   `cron-start`, `cron-step`, `*-progress`, `archive-maintenance` mit
-   Purge-Zählern, `mail-maintenance` mit `sent`, `failed`, `unknown` und
-   `limit` sowie `cron-result` mit `ok` und `durationMs`.
+1. Im App-Log die JSON-Zeilen prüfen: `cron-scheduler-started`, `cron-start`,
+   `cron-step`, `*-progress`, `archive-maintenance` mit Purge-Zählern,
+   `mail-maintenance` mit `sent`, `failed`, `unknown` und `limit` sowie
+   `cron-result` mit `ok` und `durationMs`.
 2. In der Datenbank prüfen, dass fällige `EmailOutbox`-Einträge auf `SENT`
    wechseln und genau ein `EmailEvent` je Eintrag entsteht.
-3. Cron-Protokoll des Hostings prüfen: regelmäßige `0`-Exits, keine `1`-Exits;
-   Exit-Code `1` signalisiert einen Fehler in mindestens einem Teil-Lauf.
+3. App-Protokoll auf regelmäßige `cron-result`-Ereignisse prüfen. `ok: false`
+   bzw. ein `<phase>-failed`-Ereignis signalisiert einen Fehler in mindestens
+   einem Teil-Lauf; der Webserver bleibt dabei aktiv.
 4. Sicher wiederholbare Fehler (`FAILED` + `lastErrorCode`) beheben und
    den nächsten Lauf abwarten. `UNKNOWN` ausschließlich wie unten auflösen;
    Status oder Idempotency-Key nicht per SQL zurücksetzen.
@@ -132,14 +136,14 @@ terminalen Outbox-Nachweis (`MAIL_RECONCILIATION`/`RESOLVED`) mit Operator,
 Versuchsnummer und Evidenzreferenz. Eine zweite oder konkurrierende Auflösung
 wird abgewiesen. CLI-Fehler liefern Exit-Code `1`, Erfolg `0`.
 
-Danach App/Cron wieder starten, Status und Zähler kontrollieren.
+Danach den App-Prozess wieder starten, Status und Zähler kontrollieren.
 Ohne belastbaren Providerbeleg bleibt `UNKNOWN` stehen; die CLI kann
 den tatsächlichen Versand nicht selbst feststellen.
 
 ## Offene Gates
 
-- Tatsächliche Cron-Ausführung im gebuchten Tarif ist vor Go-live
-  nachzuweisen (CLI-Verfügbarkeit je nach Managed-Node-Tarif prüfen).
+- Scheduler-Ausführung im gebuchten Tarif ist vor Go-live anhand der
+  App-Logs nachzuweisen; ein separater Cron-CLI-Zugang ist nicht erforderlich.
 - Vollständige Mailkonfiguration (Firmen-/Absenderadresse) bleibt
   Go-live-Voraussetzung: Ohne sie bleiben Firmenmails als sichtbarer
   Konfigurationsfehler stehen.

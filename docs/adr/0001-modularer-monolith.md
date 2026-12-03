@@ -17,4 +17,4 @@ Ein Root-Repository mit einer modularen Node-App und einem Produktionsdeployment
 - Vite-Builds bleiben getrennte Frontends, aber keine getrennten Server.
 - Gemeinsame DTOs/Validierung liegen in einem internen Package.
 - Pakete und Hostinger-Laufzeit werden in einer festen Lockfile-/Engine-Kombination geprüft.
-- Managed Hostinger Deployment und tägliche Cron-Ausführung müssen im Integrations-Proof validiert werden.
+- Managed Hostinger Deployment und der im Node-Prozess integrierte Maintenance-Scheduler müssen im Integrations-Proof validiert werden.

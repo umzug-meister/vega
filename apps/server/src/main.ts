@@ -1,6 +1,8 @@
 import "dotenv/config";
 import { createApp } from "./app.js";
 import { legacyGoogleKeyVariables, loadConfig } from "./config.js";
+import { logCronEvent, runMaintenanceCron } from "./cron-job.js";
+import { startCronScheduler } from "./cron-scheduler.js";
 
 const config = loadConfig();
 const app = createApp(config);
@@ -12,4 +14,9 @@ if (legacyGoogleKeys.length > 0) {
 
 app.listen(config.port, config.host, () => {
   console.info(`Vega-Server hört auf ${config.host}:${config.port} (${config.nodeEnv}).`);
+  if (config.nodeEnv === "production") {
+    startCronScheduler(runMaintenanceCron, logCronEvent);
+  } else {
+    logCronEvent("cron-scheduler-disabled", { nodeEnv: config.nodeEnv });
+  }
 });

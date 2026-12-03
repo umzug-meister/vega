@@ -103,9 +103,9 @@ Ein bearbeiteter DB-Datensatz kann den früher ausgestellten PDF-Stand nicht rek
   Wiederherstellen der Rechnung archiviert bzw. stellt alle ihre Mahnungen
   mit derselben 30-Tage-Frist wieder her.
   `ReminderEvent.sentAt` setzt ausschließlich der erfolgreiche Outbox-Versand.
-- Die 30-Tage-Finanzbereinigung läuft über den zentralen Einstieg
-  `scripts/cron.js`; Hostinger-Ausführung und externe Archivintegration bleiben offen.
-  Dieser ADR-Vorbehalt ist daher unverändert ein Produktiv-Release-Gate.
+- Die 30-Tage-Finanzbereinigung läuft über den App-internen Maintenance-Scheduler;
+  `scripts/cron.js` bleibt als manueller Einstieg. Die externe
+  Archivintegration bleibt offen und ist weiterhin ein Produktiv-Release-Gate.
 
 ## Referenzen
 

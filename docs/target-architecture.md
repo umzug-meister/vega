@@ -163,7 +163,7 @@ WordPress bleibt CMS und Einbettungsfläche. Es ist nicht länger Order-Backend,
 - Better Auth-Routen und Session-Cookies auf Vega hosten.
 - Öffentliche und geschützte API-Router getrennt registrieren.
 - Request-ID, strukturierte Logs, Rate-Limits, CSP und Security-Headers zentral konfigurieren.
-- Tägliche interne Maintenance-Ausführung über Hostinger Cron; kein ungeschützter öffentlicher Purge-Endpunkt.
+- Interner Maintenance-Scheduler im Node-Prozess: alle fünf Minuten von 05:00 bis vor 23:00 Uhr Europe/Berlin; kein ungeschützter öffentlicher Purge-Endpunkt.
 
 ### Domain Services
 
@@ -423,9 +423,10 @@ Alle Rechte werden im Backend geprüft. `Admin` hat alle Rechte; `Kundenberater`
 | Rechnung, Gutschrift, Mahnungsereignis | Admin-Archivierung und Restore; einheitlicher App-Purge 30 Tage nach Archivierung. Externe gesetzliche Archivierung bleibt Betreiberprozess und Go-live-Gate. |
 | Invoice PDF                            | bei Bedarf aus aktuellem DB-Stand; nicht persistent in App/GCS                                                                                                |
 
-Der zentrale Einstieg `scripts/cron.js` verarbeitet täglich abgelaufene archivierte
-Datensätze und Mail-Retries. Jeder Purge-Delete ist auf `archivedAt` und
-`purgeAt <= now` beschränkt und damit idempotent; nach einem Teilfehler kann
-derselbe Lauf sicher erneut gestartet werden. Im Hostinger-Tarif ist der Aufruf
-von `node scripts/cron.js` vor Go-live nachzuweisen; es gibt keinen öffentlichen
-Purge-Endpunkt.
+Der Node-App-Prozess startet den Maintenance-Scheduler nach dem Serverstart.
+Er führt alle fünf Minuten zwischen 05:00 und 23:00 Uhr Europe/Berlin
+Archiv-Purges und fällige Mail-Retries aus. Der Lauf ist auf eine App-Instanz
+ausgelegt; `scripts/cron.js` bleibt als manueller Einstieg für Prüfungen
+erhalten. Jeder Purge-Delete ist auf `archivedAt` und `purgeAt <= now`
+beschränkt und damit idempotent; nach einem Teilfehler kann der nächste Lauf
+sicher erneut gestartet werden. Es gibt keinen öffentlichen Purge-Endpunkt.

@@ -15,8 +15,8 @@ Stand muss der Betreiber anhand konkreter Ergebnisse beurteilen.
   Archivierung extern sichern. Die gesetzliche Aufbewahrung muss durch
   Buchhaltung/Steuerberatung bestätigt sein; ein Dialog oder Runtime-Wert ist
   kein Nachweis (Details und Rechtsquellen: `adr/0005-rechnungen-und-gesetzliche-aufbewahrung.md`).
-- **Scheduler und Wiederherstellung:** Hostinger-Cron für Order-Purge nach
-  60 Tagen, Finanz-Purge nach 30 Tagen und Mail-Retries mit fälligen
+- **Scheduler und Wiederherstellung:** App-internen Scheduler für Order-Purge
+  nach 60 Tagen, Finanz-Purge nach 30 Tagen und Mail-Retries mit fälligen
   Testdatensätzen prüfen; Backups und Restore praktisch nachweisen. Vorgehen
   und Umgang mit unklarem Versand stehen in `hostinger-mail-cron.md`.
 - **Provider und Einbettung:** Mailversand einschließlich Reset, Anhängen,
@@ -360,6 +360,6 @@ werden. Der Test ersetzt diese Freigabe-Gates nicht.
 ## Weitere Anleitungen
 
 - `hostinger-setup.md` – Schritt-für-Schritt-Deployment, Runtime-Variablen, SSH, Migrationen und Go-live-Checkliste
-- `hostinger-mail-cron.md` – zentraler Hostinger-Cron für Archiv-Purges und Mail-Retries (`node scripts/cron.js`)
+- `hostinger-mail-cron.md` – App-interner Scheduler für Archiv-Purges und Mail-Retries sowie manueller Wartungslauf
 - `gcs-bucket-setup.md` – GCS-Bucket, Lifecycle, CORS, Service Account
 - `gemini-setup.md` – Postfach-Analyse: Vertex AI, Variablen, Datenschutz, Nebeneffekte (`\Seen`/`\Answered`), Zitat-Aufbewahrung
