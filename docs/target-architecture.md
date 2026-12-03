@@ -385,7 +385,9 @@ Alle Rechte werden im Backend geprüft. `Admin` hat alle Rechte; `Kundenberater`
 - Server-Schema validiert jedes Eingabefeld, IDs, Zahlen/Preise, Arrays, Upload-Claims und Payload-Größen.
 - Finanzdaten verlangen echte Kalenderdaten, endliche nichtnegative Zahlen
   und Beträge innerhalb der Datenbankgrenzen; auch Zeilen- und Gesamtsummen
-  werden geprüft. Fehlerhafte JSON-Bodies liefern `400`, zu große `413`
+  werden geprüft. Ausnahme: Rechnungs- und Gutschriftpositionen dürfen negative
+  Einzelpreise haben, solange der Gesamtbetrag nichtnegativ bleibt (ADR 0005).
+  Fehlerhafte JSON-Bodies liefern `400`, zu große `413`
   und nicht unterstützte Body-Encoding-/Charset-Angaben `415`, keine `500`.
 - HTTP-Logs enthalten nur Methoden, bereinigte Pfade, Request-ID,
   Fehlerklasse/-kategorie, Fehlercodes/Status und explizit freigegebene,
