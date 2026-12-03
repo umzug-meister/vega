@@ -1,10 +1,12 @@
 import "dotenv/config";
 import { randomUUID } from "node:crypto";
-import { prisma } from "../apps/server/src/prisma.js";
+import { createLogger } from "@vega/logging";
+import { withCommandDatabase } from "../apps/server/src/database-command.js";
 import { ensureInitialAdmin } from "../apps/server/src/initial-admin.js";
 
+const log = createLogger("seed");
 try {
-  const result = await prisma.$transaction(async (tx) => ensureInitialAdmin({
+  const result = await withCommandDatabase((prisma) => prisma.$transaction(async (tx) => ensureInitialAdmin({
     hasAdmin: async () => Boolean(await tx.user.findFirst({
       where: { role: "Admin" },
       select: { id: true },
@@ -34,15 +36,16 @@ try {
         },
       });
     },
-  }, process.env), { isolationLevel: "Serializable" });
+  }, process.env), { isolationLevel: "Serializable" }));
 
   if (result === "created") {
-    console.info("Initial admin created. Remove the bootstrap environment variables now.");
+    log.info({ event: "initial-admin-created" }, "Initial admin created. Remove the bootstrap environment variables now.");
   } else if (result === "already-exists") {
-    console.info("An admin already exists; no account or password was changed.");
+    log.info({ event: "initial-admin-already-exists" }, "An admin already exists; no account or password was changed.");
   } else {
-    console.info("Initial admin seed skipped; set both bootstrap variables to create the first admin.");
+    log.info({ event: "initial-admin-seed-skipped" }, "Initial admin seed skipped; set both bootstrap variables to create the first admin.");
   }
-} finally {
-  await prisma.$disconnect();
+} catch {
+  createLogger("seed", { diagnostic: true }).error({ event: "initial-admin-seed-failed" }, "Initial admin seed failed. Check database access and bootstrap configuration.");
+  process.exitCode = 1;
 }

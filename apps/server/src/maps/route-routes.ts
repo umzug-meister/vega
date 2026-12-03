@@ -198,7 +198,7 @@ export function createRouteRouter(config: AppConfig) {
       );
       if (!response.ok) {
         req.log.warn(
-          { code: "ROUTES_PROVIDER_FAILED", status: response.status },
+          { event: "http-routes-provider-failed", code: "ROUTES_PROVIDER_FAILED", status: response.status },
           "route calculation failed",
         );
         return res
@@ -242,7 +242,7 @@ export function createRouteRouter(config: AppConfig) {
       if (isClientAbort(error)) return;
       if (error instanceof ProviderUnreachableError) {
         req.log.warn(
-          { code: "ROUTES_NETWORK_FAILED" },
+          { event: "http-routes-network-failed", code: "ROUTES_NETWORK_FAILED" },
           "route provider unavailable",
         );
         res

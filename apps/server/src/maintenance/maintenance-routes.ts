@@ -21,7 +21,7 @@ export function createMaintenanceRouter(config: AppConfig, buildDirectory: strin
       const signal = AbortSignal.any([clientAbortSignal(res), AbortSignal.timeout(GEMINI_TIMEOUT_MS)]);
       const result = await runSetupSmokeTest(config, buildDirectory, signal);
       for (const check of result.checks) {
-        if (check.status === "error") req.log.warn({ code: "SETUP_CHECK_FAILED", check: check.id }, "setup smoke test failed");
+        if (check.status === "error") req.log.warn({ event: "http-setup-check-failed", code: "SETUP_CHECK_FAILED", check: check.id }, "setup smoke test failed");
       }
       res.json({ data: result });
     } catch (error) { next(error); }

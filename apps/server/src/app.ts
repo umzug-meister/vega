@@ -9,6 +9,7 @@ import { pinoHttp, type Options as HttpLogOptions } from "pino-http";
 import { APIError } from "better-auth/api";
 import { fromNodeHeaders, toNodeHandler } from "better-auth/node";
 import { isValidEmailAddress } from "@vega/domain";
+import { createLogger } from "@vega/logging";
 import {
   createAuth,
   forwardTrustedClientIpToBetterAuth,
@@ -63,6 +64,8 @@ export function createApp(
   // Operator-approved single-hop assumption; limitations: docs/operations.md.
   app.set("trust proxy", 1);
   const auth = dependencies.auth ?? createAuth(config);
+  const httpLog = createLogger("http", dependencies.logStream ? { stream: dependencies.logStream } : undefined);
+  const loggedErrorResponses = new WeakSet();
   app.disable("x-powered-by");
 
   app.use((req, res, next) => {
@@ -74,7 +77,13 @@ export function createApp(
   app.use(
     pinoHttp(
       {
+        logger: httpLog,
         level: "warn",
+        customLogLevel: (_req, res, error) =>
+          loggedErrorResponses.has(res) ? "silent"
+            : error || res.statusCode >= 500 ? "error" : "info",
+        customSuccessObject: (_req, _res, fields) => ({ ...fields, event: "http-request-completed" }),
+        customErrorObject: (_req, _res, _error, fields) => ({ ...fields, event: "http-request-failed" }),
         customProps: (_req, res) => ({ requestId: res.locals.requestId }),
         genReqId: (_req, res) => String(res.locals.requestId),
         serializers: {
@@ -89,7 +98,6 @@ export function createApp(
           err: (error) => errorDiagnostics(error),
         },
       },
-      dependencies.logStream,
     ),
   );
   app.use(
@@ -331,7 +339,7 @@ export function createApp(
       return res.json({ data: await uploads.list(order.id) });
     } catch (error) {
       if (error instanceof UploadError) {
-        req.log.warn({ code: error.code }, "image storage read failed");
+        req.log.warn({ event: "http-image-read-failed", code: error.code }, "image storage read failed");
         return res
           .status(error.status)
           .json({ error: { code: error.code, message: error.message } });
@@ -635,15 +643,16 @@ import(${JSON.stringify(asset)}).catch(() => { root.textContent = "Das Umzugsfor
     const diagnostics =
       failure.status >= 500 ? errorDiagnostics(error) : undefined;
     const metadata = {
+      event: failure.status < 500 ? "http-request-rejected" : "http-request-failed",
       code: failure.code,
       statusCode: failure.status,
-      requestId,
       ...diagnostics,
       ...safeFailureContext(res.locals.failureContext),
     };
     const message = failureLogMessage(failure, diagnostics);
     if (failure.status < 500) req.log.warn(metadata, message);
     else req.log.error(metadata, message);
+    loggedErrorResponses.add(res);
     res.status(failure.status).json({
       error: { code: failure.code, message: failure.message, requestId },
     });
@@ -858,7 +867,7 @@ function failureLogMessage(
 
 function safeRequestPath(url: string): string {
   const path = url.split(/[?#]/u, 1)[0] ?? "";
-  return path.replace(/^(\/api\/auth\/reset-password\/)[^/]+/u, "$1[redacted]");
+  return path.replace(/^(\/api\/auth\/reset-password\/)[^/]+/iu, "$1[redacted]");
 }
 
 function requestFailure(error: unknown): {

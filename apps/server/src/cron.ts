@@ -1,12 +1,14 @@
 import "dotenv/config";
-import {
-  disconnectCronDatabase,
-  runMaintenanceCron,
-} from "./cron-job.js";
+import { createLogger } from "@vega/logging";
 
 try {
-  const ok = await runMaintenanceCron();
-  process.exitCode = ok ? 0 : 1;
-} finally {
-  await disconnectCronDatabase();
+  const { disconnectCronDatabase, runMaintenanceCron } = await import("./cron-job.js");
+  try {
+    process.exitCode = (await runMaintenanceCron()) ? 0 : 1;
+  } finally {
+    await disconnectCronDatabase();
+  }
+} catch {
+  createLogger("cron", { diagnostic: true }).error({ event: "cron-cli-failed", code: "CRON_CLI_FAILED" });
+  process.exitCode = 1;
 }

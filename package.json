@@ -12,7 +12,8 @@
     "apps/server",
     "apps/admin",
     "apps/customer-form",
-    "packages/domain"
+    "packages/domain",
+    "packages/logging"
   ],
   "scripts": {
     "dev": "concurrently --kill-others --names server,admin,form --prefix-colors cyan,magenta,green \"npm:dev:server\" \"npm:dev:admin\" \"npm:dev:form\"",
@@ -29,7 +30,6 @@
     "db:migrate:status": "prisma migrate status",
     "db:check-schema": "prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code",
     "db:seed": "prisma db seed",
-    "db:import-legacy-catalog": "tsx prisma/import-legacy-catalog.ts",
     "auth:generate-schema": "auth generate --config apps/server/src/auth.ts --adapter prisma --output prisma/schema.prisma",
     "auth:recover-admin": "tsx prisma/recover-admin.ts",
     "build": "npm run db:generate && npm run typecheck && npm run build:server && npm run build:frontends",
@@ -55,6 +55,9 @@
     "prisma": "7.10.1",
     "tsx": "4.23.15",
     "typescript": "7.0.2"
+  },
+  "dependencies": {
+    "@vega/logging": "0.1.0"
   },
   "overrides": {
     "deepmerge-ts": "8.0.2",

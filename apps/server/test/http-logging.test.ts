@@ -122,6 +122,10 @@ test("malformed JSON, oversized bodies and unsupported encodings return safe 4xx
     assert.equal(record?.code, example.code);
     assert.equal(record?.statusCode, example.status);
     assert.equal(record?.level, 40);
+    assert.equal(record?.event, "http-request-rejected");
+    assert.equal(record?.service, "vega");
+    assert.equal(record?.component, "http");
+    assert.equal(record?.timestamp, new Date(record?.time).toISOString());
     assert.ok(!JSON.stringify(result).includes(confidential));
   }
   const output = logs.join("");
@@ -176,6 +180,8 @@ test("unexpected server failures remain visible without serializing error messag
   assert.equal(failure?.level, 50);
   assert.equal(failure?.errorName, "Error");
   assert.equal(failure?.errorCode, "P2002");
+  assert.equal(failure?.event, "http-request-failed");
+  assert.equal(records.filter((record) => record.requestId === result.error.requestId).length, 1);
   assert.deepEqual(failure?.prismaMeta, {
     modelName: "Order",
     target: ["orderNumber"],

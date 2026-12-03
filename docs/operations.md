@@ -58,6 +58,26 @@ gehört nur in `CORS_ALLOWED_ORIGINS`. Nach Änderungen an `.env` den Server neu
 
 ### Fehlerlogs und Diagnose
 
+Vega schreibt serverseitige Logs als NDJSON: eine JSON-Zeile je Ereignis
+mit `timestamp` (UTC/ISO 8601), `level` (Pino: `30` Info, `40` Warnung,
+`50` Fehler), `service: "vega"`, `component` und stabilem `event`.
+`time` (Unix-Millisekunden) bleibt für bestehende HTTP-Auswertungen verfügbar.
+`msg` ist optional; zum Filtern `component` und `event` verwenden.
+
+```json
+{"level":30,"time":1796328000000,"timestamp":"2026-12-03T20:00:00.000Z","service":"vega","component":"cron","event":"cron-result","runId":"<uuid>","ok":true,"durationMs":28,"archive":{"orders":0,"invoices":0,"creditNotes":0,"reminderEvents":0},"mail":{"sent":0,"failed":0,"unknown":0,"limit":25}}
+```
+
+Server, HTTP und Cron schreiben in das normale App-Log. Erfolgreiche
+HTTP-Requests werden standardmäßig nicht geloggt. Bei der Mail-Recovery
+bleiben die maschinenlesbaren Ergebnisse auf stdout und Fehler auf stderr;
+Ereignisnamen, Nutzdatenfelder und Exit-Codes ändern sich nicht. Für
+Prisma-Warnungen und CLI-Fehler stderr mit erfassen.
+
+Bei ungültiger Startkonfiguration nennt `server-start-failed` mit
+`errorCode: "INVALID_CONFIGURATION"` die betroffene Variable in `setting`,
+ohne den konfigurierten Wert auszugeben.
+
 Unerwartete Serverfehler werden mit `requestId`, Methode/Pfad, HTTP-Status,
 Fehlerklasse, einer stabilen Kategorie (`errorReason`, z. B.
 `database-input-validation`) und – sofern vorhanden – einem streng geprüften
@@ -74,6 +94,29 @@ und Quellpositionen innerhalb des Servercodes. Fehlernachrichten, Stack-Text,
 `cause`, SQL-Argumente, Request-Bodies, Tokens, E-Mail-Inhalte und beliebige
 Fehler-Properties werden nicht geloggt. Für die Diagnose Antwort-`requestId` und
 Logeintrag korrelieren; keine sensiblen Werte nachträglich in Logs aufnehmen.
+
+Better Auth leitet Warnungen und Fehler über seine Logger- und API-Fehler-Hooks
+weiter, ohne Bibliotheksnachricht oder Argumente. Der Prisma-Client verwendet
+Warnereignisse ohne Rohinhalt; gewöhnliche Query-Fehler werden am
+Vega-Aufrufrand ausgewertet, nicht zusätzlich über Prisma-Fehlerereignisse.
+Google-, Mail- und Storage-Fehler bleiben an den vorhandenen Vega-Grenzen;
+Provider-Debugging, SQL- und HTTP-Traces sind nicht aktiv.
+
+**Vom JSON-Vertrag ausgenommen:** unabhängige Ausgaben von Node,
+Bibliotheken ohne sicheren Hook, Hostinger/LiteSpeed sowie npm, Prisma-CLI
+und Vite/CI. Der Vega-Postbuild protokolliert seine eigenen Ereignisse als
+JSON; die Ausgabe des Migrations-Kindprozesses bleibt unverändert. Browser-
+Diagnosen im Admin (Preisvorschau und Service Worker) bleiben in der
+Browser-Konsole; das Kundenformular hat aktuell keine direkten
+`console`-Aufrufe. Es wird keine Browser-Telemetrie eingesammelt.
+
+Nach Deployment in einer Testumgebung `server-listening`, einen harmlosen
+HTTP-Fehler mit passender `X-Request-ID` und `cron-result` eines geplanten
+Laufs in den Hostinger-App-Logs prüfen. Vega-Zeilen müssen einzeln parsebar
+sein, bestehende Ereignisfilter müssen weiter funktionieren und normale
+Erfolgsrequests dürfen kein zusätzliches Logvolumen erzeugen. Fremdzeilen
+separat auswerten. Nur Testdaten verwenden; keine produktiven Testmails
+oder Löschläufe zum Log-Nachweis auslösen.
 
 `MaxListenersExceededWarning: ... 11 error/close listeners added to
 [PassThrough]` stammte aus `@google-cloud/storage` 8.x: Gestreamte Downloads
@@ -195,31 +238,6 @@ erfolgreichen Build `npm run db:migrate:deploy` aus. Das ist ein expliziter
 Opt-in für einen kontrollierten Deployment-Build, kein Ersatz für Backup- und
 Zieldatenbankprüfung. Details zum Hostinger-Ablauf stehen in
 [`hostinger-setup.md`](./hostinger-setup.md).
-
-### Legacy-Katalogimport
-
-`npm run db:import-legacy-catalog` liest den Katalog der Bestands-App
-(`umzug-meister.de/wp-json/um-configurator/v1`) und überträgt ihn in die
-aktuellen Katalogtabellen:
-
-```sh
-npm run db:import-legacy-catalog             # Vorschau ohne Datenänderung
-npm run db:import-legacy-catalog -- --apply  # schreibt transaktional
-```
-
-Der Import ersetzt den gesamten Katalog (Kategorien, Möbel mit
-Kategorie-Verknüpfungen, Services, Packmaterial, Angebote) sowie `boxCbm` und
-`kleiderboxCbm` in `appSettings`; die Transaktion ist dabei atomar. Er
-übernimmt nur Felder der Zielstruktur: Legacy-`t35` wird zu `trucks`,
-`desc`/`description` zu `description`, `imgUrl` zu `media`; die entfernten
-Felder (`montagePrice`, `extraPrice`, `bulky`, `m100`, `m150`, `colli`, Slug)
-und `Counter`-Zähler werden verworfen. Schrittgrößen 0,5 und 1 werden übernommen;
-andere Schrittgrößen werden auf 1
-gesetzt und als Hinweis gemeldet. Datensätze ohne Namen oder Kategorie sowie
-mit ungültigen Preisen/Volumen werden übersprungen und als Hinweis gemeldet.
-Der Plan liegt in
-`apps/server/src/catalog/legacy-import.ts`, das Skript in
-`prisma/import-legacy-catalog.ts`.
 
 ## Erstadmin
 

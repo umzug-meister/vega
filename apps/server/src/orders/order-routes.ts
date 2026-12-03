@@ -170,6 +170,7 @@ export function createOrderRouter(auth: AuthInstance, config: AppConfig) {
               // Never log recipient, subject, content, attachments, token, or provider body.
               req.log.warn(
                 {
+                  event: "http-order-mail-failed",
                   outboxId,
                   code:
                     error instanceof Error ? error.message : "MAIL_SEND_FAILED",

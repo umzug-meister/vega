@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import { createServer } from "node:net";
 import { readFile } from "node:fs/promises";
@@ -30,7 +30,8 @@ test("built single-process deployment serves API, both frontends and absolute lo
       HOSTINGER_MAIL_API_BASE_URL: "", GCS_BUCKET: "", GOOGLE_MAPS_API_KEY: "",
     },
   });
-  child.stdout.resume();
+  let output = "";
+  child.stdout.setEncoding("utf8").on("data", (chunk: string) => { output += chunk; });
   child.stderr.resume();
   let spawnError: Error | undefined;
   child.on("error", (error) => { spawnError = error; });
@@ -99,4 +100,51 @@ test("built single-process deployment serves API, both frontends and absolute lo
   assert.equal((await fetch(`${base}/api/admin/settings`)).status, 401);
   assert.equal((await fetch(`${base}/api/admin/maintenance`)).status, 401);
   assert.equal((await fetch(`${base}/api/admin/maintenance/smoke-test`, { method: "POST" })).status, 401);
+  const records = output.trim().split("\n").map((line) => JSON.parse(line));
+  assert.ok(records.some((record) => record.event === "server-listening" && record.component === "server" && record.port === port));
+  assert.ok(records.some((record) => record.event === "cron-scheduler-started" && record.component === "cron" && record.level === 30));
+  assert.ok(!records.some((record) => record.event === "http-request-completed"));
+});
+
+test("startup logs identify invalid settings without emitting their values", () => {
+  const cwd = new URL("../../../../", import.meta.url);
+  const confidential = "synthetic-private-config-value";
+  const cases = [
+    { setting: "BETTER_AUTH_SECRET", value: "", phase: "configuration" },
+    { setting: "PORT", value: confidential, phase: "configuration" },
+    { setting: "BETTER_AUTH_TRUSTED_ORIGINS", value: confidential, phase: "configuration" },
+    { setting: "DATABASE_URL", value: confidential, phase: "initialization" },
+  ];
+  for (const { setting, value, phase } of cases) {
+    const result = spawnSync(process.execPath, ["server.js"], {
+      cwd,
+      encoding: "utf8",
+      timeout: 5000,
+      env: {
+        ...process.env,
+        NODE_ENV: "test",
+        APP_BASE_URL: "http://localhost:3000",
+        BETTER_AUTH_URL: "http://localhost:3000",
+        BETTER_AUTH_TRUSTED_ORIGINS: "",
+        BETTER_AUTH_SECRET: "synthetic-logging-test-secret-over-32-characters",
+        CORS_ALLOWED_ORIGINS: "",
+        PORT: "3000",
+        HOSTINGER_MAIL_API_TOKEN: "",
+        HOSTINGER_MAILBOX_RESOURCE_ID: "",
+        GEMINI_ENABLED: "false",
+        GEMINI_LOCATION: "global",
+        GEMINI_MODEL: "",
+        [setting]: value,
+      },
+    });
+    assert.equal(result.status, 1, result.stderr);
+    assert.equal(result.stderr, "");
+    assert.ok(!result.stdout.includes(confidential));
+    const record = JSON.parse(result.stdout);
+    assert.equal(record.event, "server-start-failed");
+    assert.equal(record.level, 50);
+    assert.equal(record.phase, phase);
+    assert.equal(record.errorCode, "INVALID_CONFIGURATION");
+    assert.equal(record.setting, setting);
+  }
 });

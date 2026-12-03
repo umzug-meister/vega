@@ -71,7 +71,7 @@ export function createStaffRouter(auth: ReturnType<typeof createAuth>, config: A
       try {
         await auth.requestStaffPasswordReset({ email: target.email, redirectTo: new URL("/reset-password", config.appBaseUrl).href });
       } catch {
-        req.log.warn({ code: "STAFF_RESET_MAIL_FAILED" }, "staff password reset mail failed");
+        req.log.warn({ event: "http-staff-reset-mail-failed", code: "STAFF_RESET_MAIL_FAILED" }, "staff password reset mail failed");
         throw new StaffError(502, "STAFF_RESET_MAIL_FAILED", "Die Reset-Mail konnte nicht versendet werden. Bitte versuchen Sie es erneut.");
       }
       res.json({ data: { sent: true } });
