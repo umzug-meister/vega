@@ -54,8 +54,11 @@
   der Nettobetrag ergibt sich als Differenz. Preise, die aus Auftragspositionen
   übernommen werden, werden daher nicht nochmals um Umsatzsteuer erhöht.
 - Kalenderdaten und Zahlen werden auch serverseitig strikt geprüft;
-  unmögliche Daten, `Infinity`, negative oder nicht darstellbare Zeilen-/
-  Gesamtbeträge werden abgewiesen. UI und PDF verwenden denselben
+  unmögliche Daten, `Infinity` oder nicht darstellbare Zeilen-/
+  Gesamtbeträge werden abgewiesen. Rechnungs- und Gutschriftpositionen dürfen
+  negative Einzelpreise enthalten (z. B. Rabatte aus dem Auftrag); Mengen,
+  Fälligkeiten, Mahnbeträge sowie Rechnungs- und Gutschriftgesamtbetrag
+  bleiben nichtnegativ. UI und PDF verwenden denselben
   Domain-Summenhelper ohne zusätzliche Zwischenrundung je Zeile.
 - Hauptrechnung, Gutschrift und Mahnungen behalten getrennte Entwürfe
   über Tabwechsel. Navigation verlangt vor dem Verwerfen eine Bestätigung;
