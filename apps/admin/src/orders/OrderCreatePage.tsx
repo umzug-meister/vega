@@ -602,7 +602,7 @@ export function OrderCreatePage({
       onSubmit={submit}
       noValidate
       sx={{
-        mt: { xs: -1.5, md: -2.5 },
+        mt: -1.5,
         "& .MuiTextField-root": { minWidth: 0, maxWidth: "100%" },
         "& .MuiGrid-root > .MuiTextField-root": { width: "100%" },
         "& .MuiFormControlLabel-root": { maxWidth: "100%" },

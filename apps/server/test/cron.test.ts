@@ -71,3 +71,21 @@ test("cron logs safe diagnostics and continues after a failed phase", async () =
   assert.equal(result?.fields.ok, false);
   assert.deepEqual(result?.fields.mail, { sent: 0, failed: 0, unknown: 0, limit: 25 });
 });
+
+test("scheduled maintenance runs only in the process that claims the slot", async () => {
+  const { runScheduledMaintenanceCron } = await import("../src/cron-job.js");
+  const slot = new Date("2026-12-03T21:00:00.000Z");
+  const logs: Array<{ event: string; fields: CronLogFields }> = [];
+  let runs = 0;
+  const run = async () => { runs += 1; return true; };
+  const log = (event: string, fields: CronLogFields = {}) => logs.push({ event, fields });
+
+  assert.equal(await runScheduledMaintenanceCron(slot, log, async () => true, run), true);
+  assert.equal(runs, 1);
+  assert.equal(logs.length, 0);
+
+  assert.equal(await runScheduledMaintenanceCron(slot, log, async () => false, run), true);
+  assert.equal(runs, 1);
+  assert.deepEqual(logs.map((entry) => entry.event), ["cron-slot-claimed-elsewhere"]);
+  assert.equal(logs[0]?.fields.slot, slot.toISOString());
+});

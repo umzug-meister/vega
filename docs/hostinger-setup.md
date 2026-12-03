@@ -337,7 +337,9 @@ Cron-Job im hPanel ist nicht erforderlich. Er läuft alle 20 Minuten nach
 Europe/Berlin-Zeit von 05:00 Uhr bis einschließlich 22:40 Uhr. Ab 23:00 Uhr
 wartet er bis zum nächsten Betriebsfenster. Der App-Prozess muss dafür
 dauerhaft laufen; nach einem Neustart wird zum nächsten geplanten Zeitpunkt
-im Betriebsfenster weitergearbeitet.
+im Betriebsfenster weitergearbeitet. Startet Hostinger mehrere App-Prozesse,
+führt nur der Prozess den Lauf aus, der den Slot in der Tabelle
+`maintenanceSlot` beansprucht; die übrigen loggen `cron-slot-claimed-elsewhere`.
 
 Der Scheduler verwendet dieselben serverseitigen Runtime-Variablen wie die
 Anwendung, insbesondere `DATABASE_URL`, `APP_BASE_URL`,

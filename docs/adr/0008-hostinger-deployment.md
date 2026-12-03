@@ -13,10 +13,17 @@ Der Node-App-Prozess verarbeitet Order-Purges nach 60 Tagen, Finanzbeleg-Purges 
 
 Der Scheduler startet mit dem Express-Prozess und läuft alle 20 Minuten
 zwischen 05:00 und 23:00 Uhr Europe/Berlin. Ein separater Hostinger-Cronjob ist
-nicht erforderlich. Der produktive Betrieb ist auf eine App-Instanz ausgelegt;
-bei einer späteren Skalierung auf mehrere Instanzen muss vorab eine
-verteilte Ausführungssperre ergänzt werden. `scripts/cron.js` bleibt für
+nicht erforderlich. `scripts/cron.js` bleibt für
 manuelle Prüfungen verfügbar.
+
+### Ergänzung vom 2026-12-03 (Mehrere Prozesse)
+
+Hostingers LiteSpeed-Runner hat in Produktion zwei App-Prozesse gestartet,
+die denselben Slot parallel ausführten. Jeder geplante Slot wird daher vor dem
+Lauf per Primärschlüssel in `maintenanceSlot` beansprucht; nur der erfolgreiche
+Prozess führt ihn aus. Die Sperre ist an den Slot gebunden, nicht an eine
+Datenbanksitzung, und funktioniert damit unabhängig vom Prisma-Connection-Pool.
+Der manuelle CLI-Lauf beansprucht keinen Slot.
 
 ## Verifikation
 

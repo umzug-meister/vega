@@ -14,7 +14,7 @@ async function startServer() {
     const config = loadConfig();
     phase = "initialization";
     const { createApp } = await import("./app.js");
-    const { logCronEvent, runMaintenanceCron } = await import("./cron-job.js");
+    const { logCronEvent, runScheduledMaintenanceCron } = await import("./cron-job.js");
     const app = createApp(config);
 
     const legacyGoogleKeys = legacyGoogleKeyVariables();
@@ -27,7 +27,7 @@ async function startServer() {
     await once(server, "listening");
     log.info({ event: "server-listening", host: config.host, port: config.port, nodeEnv: config.nodeEnv });
     if (config.nodeEnv === "production") {
-      startCronScheduler(runMaintenanceCron, logCronEvent);
+      startCronScheduler((slot) => runScheduledMaintenanceCron(slot), logCronEvent);
     } else {
       logCronEvent("cron-scheduler-disabled", { nodeEnv: config.nodeEnv });
     }

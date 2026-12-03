@@ -34,5 +34,20 @@ export function runMaintenanceCron(log: CronLogger = logCronEvent): Promise<bool
 export async function disconnectCronDatabase(): Promise<void> {
   await prisma.$disconnect();
 }
+
+/** Scheduler entry: runs a slot only in the app process that claims it in the database. */
+export async function runScheduledMaintenanceCron(
+  slot: Date,
+  log: CronLogger = logCronEvent,
+  claim: (slot: Date) => Promise<boolean> = claimMaintenanceSlot,
+  run: (log: CronLogger) => Promise<boolean> = runMaintenanceCron,
+): Promise<boolean> {
+  if (!(await claim(slot))) {
+    log("cron-slot-claimed-elsewhere", { slot: slot.toISOString(), pid: process.pid });
+    return true;
+  }
+  return run(log);
+}
 import { randomUUID } from "node:crypto";
 import { createLogger } from "@vega/logging";
+import { claimMaintenanceSlot } from "./maintenance/maintenance-slot.js";

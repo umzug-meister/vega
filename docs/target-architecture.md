@@ -424,8 +424,9 @@ Alle Rechte werden im Backend geprüft. `Admin` hat alle Rechte; `Kundenberater`
 
 Der Node-App-Prozess startet den Maintenance-Scheduler nach dem Serverstart.
 Er führt alle 20 Minuten zwischen 05:00 und 23:00 Uhr Europe/Berlin
-Archiv-Purges und fällige Mail-Retries aus. Der Lauf ist auf eine App-Instanz
-ausgelegt; `scripts/cron.js` bleibt als manueller Einstieg für Prüfungen
+Archiv-Purges und fällige Mail-Retries aus. Laufen mehrere App-Prozesse,
+führt über einen Datenbank-Claim je Slot (`maintenanceSlot`) nur einer den
+Lauf aus; `scripts/cron.js` bleibt als manueller Einstieg für Prüfungen
 erhalten. Jeder Purge-Delete ist auf `archivedAt` und `purgeAt <= now`
 beschränkt und damit idempotent; nach einem Teilfehler kann der nächste Lauf
 sicher erneut gestartet werden. Es gibt keinen öffentlichen Purge-Endpunkt.

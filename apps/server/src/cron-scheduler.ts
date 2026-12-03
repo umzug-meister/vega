@@ -31,7 +31,7 @@ export function isWithinCronWindow(now: Date): boolean {
 }
 
 export function startCronScheduler(
-  run: () => Promise<boolean>,
+  run: (slot: Date) => Promise<boolean>,
   log: CronLogger,
   runtime: CronSchedulerRuntime = defaultRuntime,
 ): () => void {
@@ -67,8 +67,10 @@ export function startCronScheduler(
       }
 
       inProgress = true;
+      // Round to the nearest boundary so slightly early or late timers in different processes agree on the slot.
+      const slot = new Date(Math.round(scheduledAt.getTime() / CRON_INTERVAL_MS) * CRON_INTERVAL_MS);
       void Promise.resolve()
-        .then(run)
+        .then(() => run(slot))
         .catch((error: unknown) => {
           const errorName =
             error instanceof Error &&

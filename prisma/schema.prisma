@@ -403,6 +403,15 @@ model OrderNumberSequence {
   @@map("orderNumberSequence")
 }
 
+/// One row per scheduled maintenance slot; the primary key lets only one app process run it.
+model MaintenanceSlot {
+  slot      DateTime
+  claimedAt DateTime @default(now())
+
+  @@id([slot])
+  @@map("maintenanceSlot")
+}
+
 model CatalogCategory {
   id        Int                        @id @default(autoincrement())
   name      String                     @db.VarChar(191)

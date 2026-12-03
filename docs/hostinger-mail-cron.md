@@ -74,13 +74,16 @@ Optional: `MAIL_MAINTENANCE_LIMIT` (1–200, Default 25).
 
 Der Prozess muss dauerhaft laufen. Nach Neustarts setzt der Scheduler beim
 nächsten Zeitfenster fort; fällige Datensätze werden durch ihre
-`purgeAt`- bzw. `nextAttemptAt`-Bedingungen weiterhin erkannt. Die aktuelle
-Bereitstellung verwendet eine App-Instanz. Bei einer Skalierung auf mehrere
-Instanzen ist vorab eine verteilte Scheduler-Sperre erforderlich.
+`purgeAt`- bzw. `nextAttemptAt`-Bedingungen weiterhin erkannt. Hostingers
+LiteSpeed-Runner kann mehrere App-Prozesse starten. Jeder Prozess plant
+denselben Slot; vor dem Lauf trägt er den Slot in `maintenanceSlot` ein. Nur
+der Prozess, dessen Eintrag gelingt, führt den Lauf aus; die anderen
+protokollieren `cron-slot-claimed-elsewhere` und überspringen. Slot-Einträge
+älter als 7 Tage werden beim nächsten erfolgreichen Claim gelöscht.
 
 `node scripts/cron.js` bleibt für einen manuellen einmaligen Lauf verfügbar,
 etwa zur Verifikation. Dieser CLI-Aufruf verwendet dieselbe Runtime-
-Konfiguration, ist aber nicht zusätzlich im Hosting zu planen.
+Konfiguration, beansprucht keinen Slot und ist nicht zusätzlich im Hosting zu planen.
 
 ## Verifikation (Release-Nachweis)
 
