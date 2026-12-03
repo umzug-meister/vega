@@ -129,12 +129,12 @@ export function requirePlacesKey(config: AppConfig, res: Response, message: stri
 export function handlePlacesError(error: unknown, req: Request, res: Response, next: NextFunction, messages: PlacesMessages): void {
   if (isClientAbort(error)) return;
   if (error instanceof ProviderUnreachableError) {
-    req.log.warn({ code: "PLACES_NETWORK_FAILED" }, "places provider unreachable");
+    req.log.warn({ event: "http-places-network-failed", code: "PLACES_NETWORK_FAILED" }, "places provider unreachable");
     res.status(502).json({ error: { code: "PLACES_NETWORK_FAILED", message: messages.unreachable } });
     return;
   }
   if (error instanceof PlacesProviderError) {
-    req.log.warn({ code: "PLACES_PROVIDER_FAILED", status: error.status }, "places provider request failed");
+    req.log.warn({ event: "http-places-provider-failed", code: "PLACES_PROVIDER_FAILED", status: error.status }, "places provider request failed");
     res.status(502).json({ error: { code: "PLACES_PROVIDER_FAILED", message: messages.failed } });
     return;
   }

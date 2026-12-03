@@ -163,6 +163,7 @@ WordPress bleibt CMS und Einbettungsfläche. Es ist nicht länger Order-Backend,
 - Better Auth-Routen und Session-Cookies auf Vega hosten.
 - Öffentliche und geschützte API-Router getrennt registrieren.
 - Request-ID, strukturierte Logs, Rate-Limits, CSP und Security-Headers zentral konfigurieren.
+- Node-Laufzeit, Wartungsbefehle und Vega-Skripte verwenden denselben Pino-JSON-Logger. Bibliotheksdiagnosen nur über unterstützte Hooks und mit freigegebenen Feldern übernehmen; Browser-, Tool- und Hosting-Ausgabe bleibt getrennt (siehe [Betriebsdokumentation](./operations.md#fehlerlogs-und-diagnose)).
 - Interner Maintenance-Scheduler im Node-Prozess: alle fünf Minuten von 05:00 bis vor 23:00 Uhr Europe/Berlin; kein ungeschützter öffentlicher Purge-Endpunkt.
 
 ### Domain Services

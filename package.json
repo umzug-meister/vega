@@ -12,7 +12,8 @@
     "apps/server",
     "apps/admin",
     "apps/customer-form",
-    "packages/domain"
+    "packages/domain",
+    "packages/logging"
   ],
   "scripts": {
     "dev": "concurrently --kill-others --names server,admin,form --prefix-colors cyan,magenta,green \"npm:dev:server\" \"npm:dev:admin\" \"npm:dev:form\"",
@@ -55,6 +56,9 @@
     "prisma": "7.10.1",
     "tsx": "4.23.15",
     "typescript": "7.0.2"
+  },
+  "dependencies": {
+    "@vega/logging": "0.1.0"
   },
   "overrides": {
     "deepmerge-ts": "8.0.2",

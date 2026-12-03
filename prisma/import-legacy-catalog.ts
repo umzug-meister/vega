@@ -1,5 +1,7 @@
 import "dotenv/config";
-import { prisma } from "../apps/server/src/prisma.js";
+import { createLogger } from "@vega/logging";
+import { withCommandDatabase } from "../apps/server/src/database-command.js";
+import type { PrismaClient } from "../apps/server/src/generated/prisma/client.js";
 import { buildLegacyCatalogImportPlan } from "../apps/server/src/catalog/legacy-import.js";
 
 const ENDPOINTS = {
@@ -28,7 +30,7 @@ async function loadPayload() {
   return { boxCbm: optionValue(box), kleiderboxCbm: optionValue(kleiderbox), items, categories, services };
 }
 
-async function applyPlan(plan: ReturnType<typeof buildLegacyCatalogImportPlan>): Promise<void> {
+async function applyPlan(prisma: PrismaClient, plan: ReturnType<typeof buildLegacyCatalogImportPlan>): Promise<void> {
   await prisma.$transaction(async (tx) => {
     await tx.appSettings.update({
       where: { id: 1 },
@@ -62,24 +64,36 @@ async function applyPlan(plan: ReturnType<typeof buildLegacyCatalogImportPlan>):
   });
 }
 
+const log = createLogger("catalog-import");
+let phase = "arguments";
 try {
   const apply = process.argv.includes("--apply");
   const unknownArgs = process.argv.slice(2).filter((arg) => arg !== "--apply");
-  if (unknownArgs.length) throw new Error(`Unbekannte Argumente: ${unknownArgs.join(" ")}. Zulässig ist nur --apply.`);
+  if (unknownArgs.length) throw new Error("Only --apply is supported.");
 
+  phase = "preview";
   const plan = buildLegacyCatalogImportPlan(await loadPayload());
-  console.info(
-    `Legacy-Katalog: ${plan.categories.length} Kategorien, ${plan.furniture.length} Möbel, ${plan.services.length} Services, ${plan.packings.length} Packmaterialien, ${plan.offers.length} Angebote, ` +
-      `Umzugskarton ${plan.boxCbm ?? "–"} m³, Kleiderbox ${plan.kleiderboxCbm ?? "–"} m³.`,
-  );
-  for (const skipped of plan.skipped) console.info(`Hinweis: ${skipped}`);
+  log.info({
+    event: "catalog-import-plan",
+    categories: plan.categories.length,
+    furniture: plan.furniture.length,
+    services: plan.services.length,
+    packings: plan.packings.length,
+    offers: plan.offers.length,
+    skipped: plan.skipped.length,
+    boxCbm: plan.boxCbm,
+    kleiderboxCbm: plan.kleiderboxCbm,
+  });
 
   if (!apply) {
-    console.info("Vorschau ohne Datenänderung. Mit --apply wird der Import geschrieben.");
+    log.info({ event: "catalog-import-preview" }, "Vorschau ohne Datenänderung. Mit --apply wird der Import geschrieben.");
   } else {
-    await applyPlan(plan);
-    console.info("Legacy-Katalog in die Datenbank übernommen.");
+    phase = "apply";
+    await withCommandDatabase((prisma) => applyPlan(prisma, plan));
+    log.info({ event: "catalog-import-completed" }, "Legacy-Katalog in die Datenbank übernommen.");
   }
-} finally {
-  await prisma.$disconnect();
+} catch {
+  createLogger("catalog-import", { diagnostic: true }).error({ event: "catalog-import-failed", phase },
+    phase === "arguments" ? "Zulässig ist nur --apply." : "Legacy-Katalogimport fehlgeschlagen.");
+  process.exitCode = 1;
 }

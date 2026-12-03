@@ -5,13 +5,15 @@ import { resolveMaintenanceLimit, runMailMaintenance } from "./mail/mail-mainten
 import { runArchiveMaintenance } from "./maintenance/archive-maintenance.js";
 import { runCron, type CronLogger } from "./cron-runner.js";
 
+const cronLog = createLogger("cron");
 export const logCronEvent: CronLogger = (event, fields = {}) => {
-  console.info(
-    JSON.stringify({ timestamp: new Date().toISOString(), event, ...fields }),
-  );
+  const level = event.endsWith("-failed") || fields.ok === false ? "error"
+    : event === "cron-scheduler-skipped" ? "warn" : "info";
+  cronLog[level]({ ...fields, event });
 };
 
 export function runMaintenanceCron(log: CronLogger = logCronEvent): Promise<boolean> {
+  const runId = randomUUID();
   return runCron(
     {
       archive: (onProgress) =>
@@ -31,10 +33,12 @@ export function runMaintenanceCron(log: CronLogger = logCronEvent): Promise<bool
         return { ...result, limit };
       },
     },
-    log,
+    (event, fields) => log(event, { ...fields, runId }),
   );
 }
 
 export async function disconnectCronDatabase(): Promise<void> {
   await prisma.$disconnect();
 }
+import { randomUUID } from "node:crypto";
+import { createLogger } from "@vega/logging";

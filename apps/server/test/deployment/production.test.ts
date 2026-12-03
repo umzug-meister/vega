@@ -30,7 +30,8 @@ test("built single-process deployment serves API, both frontends and absolute lo
       HOSTINGER_MAIL_API_BASE_URL: "", GCS_BUCKET: "", GOOGLE_MAPS_API_KEY: "",
     },
   });
-  child.stdout.resume();
+  let output = "";
+  child.stdout.setEncoding("utf8").on("data", (chunk: string) => { output += chunk; });
   child.stderr.resume();
   let spawnError: Error | undefined;
   child.on("error", (error) => { spawnError = error; });
@@ -99,4 +100,8 @@ test("built single-process deployment serves API, both frontends and absolute lo
   assert.equal((await fetch(`${base}/api/admin/settings`)).status, 401);
   assert.equal((await fetch(`${base}/api/admin/maintenance`)).status, 401);
   assert.equal((await fetch(`${base}/api/admin/maintenance/smoke-test`, { method: "POST" })).status, 401);
+  const records = output.trim().split("\n").map((line) => JSON.parse(line));
+  assert.ok(records.some((record) => record.event === "server-listening" && record.component === "server" && record.port === port));
+  assert.ok(records.some((record) => record.event === "cron-scheduler-started" && record.component === "cron" && record.level === 30));
+  assert.ok(!records.some((record) => record.event === "http-request-completed"));
 });

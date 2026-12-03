@@ -89,6 +89,8 @@ Konfiguration, ist aber nicht zusätzlich im Hosting zu planen.
    `cron-step`, `*-progress`, `archive-maintenance` mit Purge-Zählern,
    `mail-maintenance` mit `sent`, `failed`, `unknown` und `limit` sowie
    `cron-result` mit `ok` und `durationMs`.
+   Einträge desselben Laufs haben dieselbe `runId` und `component: "cron"`.
+   Das Format steht in [Betrieb und Konfiguration](./operations.md#fehlerlogs-und-diagnose).
 2. In der Datenbank prüfen, dass fällige `EmailOutbox`-Einträge auf `SENT`
    wechseln und genau ein `EmailEvent` je Eintrag entsteht.
 3. App-Protokoll auf regelmäßige `cron-result`-Ereignisse prüfen. `ok: false`

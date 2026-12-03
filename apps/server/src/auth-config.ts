@@ -5,8 +5,10 @@ import {
   APIError,
   createAuthMiddleware,
   getSessionFromCtx,
+  isAPIError,
 } from "better-auth/api";
 import { isTotpRequired } from "@vega/domain";
+import { createLogger } from "@vega/logging";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { twoFactor } from "better-auth/plugins/two-factor";
 import type { AppConfig } from "./config.js";
@@ -31,9 +33,24 @@ export const forwardTrustedClientIpToBetterAuth: RequestHandler = (
   next();
 };
 
-export function createAuth(config: AppConfig) {
+export function createAuth(config: AppConfig, log = createLogger("auth")) {
   const resetDelivery = new AsyncLocalStorage<{ sent: boolean }>();
   const auth = betterAuth({
+    logger: {
+      level: "warn",
+      log(level) {
+        // Better Auth messages and arguments can include user data or raw errors.
+        log[level]({ event: "better-auth-diagnostic" });
+      },
+    },
+    onAPIError: {
+      // The default API error handler can bypass the instance logger.
+      onError(error) {
+        const statusCode = isAPIError(error) ? error.statusCode : 500;
+        const level = statusCode >= 500 ? "error" : "warn";
+        log[level]({ event: "better-auth-api-error", statusCode });
+      },
+    },
     appName: "Vega",
     baseURL: config.betterAuthUrl.toString(),
     secret: config.betterAuthSecret,

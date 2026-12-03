@@ -28,7 +28,7 @@ export function createUploadRouter(config: AppConfig) {
     } catch (error) {
       if (error instanceof UploadError) res.status(error.status).json({ error: { code: error.code, message: error.message } });
       else {
-        req.log.warn({ code: "IMAGE_STORAGE_FAILED" }, "image storage request failed");
+        req.log.warn({ event: "http-image-storage-failed", code: "IMAGE_STORAGE_FAILED" }, "image storage request failed");
         res.status(502).json({ error: { code: "IMAGE_STORAGE_FAILED", message: "Der Google-Bildspeicher ist derzeit nicht erreichbar. Bitte versuchen Sie es erneut." } });
       }
     }
@@ -44,7 +44,7 @@ export function createUploadRouter(config: AppConfig) {
     } catch (error) {
       if (error instanceof UploadError) res.status(error.status).json({ error: { code: error.code, message: error.message } });
       else {
-        req.log.warn({ code: "IMAGE_STORAGE_FAILED" }, "image storage verification failed");
+        req.log.warn({ event: "http-image-verification-failed", code: "IMAGE_STORAGE_FAILED" }, "image storage verification failed");
         res.status(502).json({ error: { code: "IMAGE_STORAGE_FAILED", message: "Das Bild konnte im Google-Bildspeicher nicht bestätigt werden. Bitte versuchen Sie es erneut." } });
       }
     }
