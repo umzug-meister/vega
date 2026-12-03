@@ -296,6 +296,7 @@ asynchrone Initialisierung erfolgt in der Startfunktion. Keine Builds oder
 Migrationen beim Serverstart.
 Details: [Hostinger-Setup](./hostinger-setup.md#3-nodejs-app-und-quellcode-bereitstellen).
 
+
 ```sh
 npm run typecheck && npm run lint && npm test && npm run build
 npm run test:deployment   # nach build: prüft u. a. den LiteSpeed-Ladeweg per require()
