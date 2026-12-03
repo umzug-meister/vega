@@ -331,51 +331,37 @@ Nach dem Neustart:
    Fehlerfälle, Anhänge sowie Hostinger-Mail-API im realen Tarif verifizieren.
    Smoke-Test der Wartungsseite allein sendet keine Mail und beweist keine Zustellung.
 
-## 8. Hostinger-Cron für Archiv-Purges und Mail-Retries einrichten
+## 8. App-interner Scheduler für Archiv-Purges und Mail-Retries
 
-Im hPanel einen Cron-Job anlegen, sofern der Tarif Node-CLI-Cron-Ausführung
-unterstützt:
+Der Scheduler startet automatisch mit dem produktiven Node-App-Prozess
+(`NODE_ENV=production`). Ein separater
+Cron-Job im hPanel ist nicht erforderlich. Er läuft alle fünf Minuten nach
+Europe/Berlin-Zeit von 05:00 Uhr bis einschließlich 22:55 Uhr. Nach 23:00 Uhr
+wartet er bis zum nächsten Betriebsfenster. Der App-Prozess muss dafür
+dauerhaft laufen; nach einem Neustart wird beim nächsten Fünf-Minuten-Zeitpunkt
+weitergearbeitet.
 
-- **Arbeitsverzeichnis:** Repository-Root des Deployments;
-- **Befehl:** `node scripts/cron.js` (einziger Vega-Cron-Einstieg; nicht zusätzlich
-  einzelne Maintenance-Dateien einplanen);
-- **Zeitplan:** mindestens täglich; für häufigere Retries z. B. stündlich;
-- **Umgebung:** dieselben serverseitigen Runtime-Werte wie für die App,
-  insbesondere `DATABASE_URL`, `NODE_ENV`, `APP_BASE_URL`,
-  `BETTER_AUTH_SECRET`, `BETTER_AUTH_TRUSTED_ORIGINS`,
-  `CORS_ALLOWED_ORIGINS`, `HOSTINGER_MAIL_API_TOKEN` und
-  `HOSTINGER_MAILBOX_RESOURCE_ID`.
+Der Scheduler verwendet dieselben serverseitigen Runtime-Variablen wie die
+Anwendung, insbesondere `DATABASE_URL`, `APP_BASE_URL`,
+`HOSTINGER_MAIL_API_TOKEN` und `HOSTINGER_MAILBOX_RESOURCE_ID`. Separate
+Cron-Umgebungsvariablen oder Zugangsdaten sind nicht einzurichten.
 
-Cron-Umgebungen erben App-Variablen nicht zwingend. Im Hostinger-Node-Layout
-liefert Hostinger die Runtime-Werte unter
-`/home/<user>/domains/<domain>/hbuilds/config/.env`; der Cron-Befehl lautet
-dort z. B.
-`/opt/alt/alt-nodejs24/root/bin/node --env-file=/home/<user>/domains/<domain>/hbuilds/config/.env /home/<user>/domains/<domain>/hbuilds/current/nodejs/scripts/cron.js`.
-Fehlt die Datei, zuerst die Environment-Variablen im hPanel setzen und die
-Node-App neu deployen. `node: .../hbuilds/config/.env: not found` ist dieser
-fehlende Pfad, kein Anwendungsfehler. Secrets nicht in den Cron-Befehl
-schreiben; `--env-file-if-exists` verdeckt fehlende Pflichtwerte und ist für
-den Betrieb nicht geeignet.
-
-Vor Aktivierung den Befehl einmal manuell im Zielverzeichnis mit dem
-tatsächlichen Cron-Umgebungskontext ausführen. Jeder Lauf schreibt JSON-Zeilen
-nach stdout: `cron-start` (PID, Node-Version, Arbeitsverzeichnis), `cron-step`
-je Phase, `archive-maintenance-progress` je Purge-Schritt,
-`mail-maintenance-progress` je verarbeiteter Mail, die Ergebniszeilen
-`archive-maintenance` (Orders, Rechnungen, Gutschriften, Mahnungen) und
-`mail-maintenance` (`sent`, `failed`, `unknown`, `limit`) sowie abschließend
-`cron-result` mit `ok` und `durationMs`. Bei Fehlern erscheint
-`<phase>-failed` mit festem `code` sowie sicheren `errorName`/`errorCode`-
-Werten; Fehlermeldungen, Stack-Traces und Mailinhalte werden nicht geloggt.
-Progress-Zeilen können ausbleiben, wenn nichts fällig ist. Exit-Code 0 bedeutet
-nur, dass beide Läufe abgeschlossen wurden. `unknown > 0` erfordert
+Jeder Lauf schreibt strukturierte JSON-Zeilen in das normale App-Log:
+`cron-start`, Phasen-/Progress-Ereignisse, `archive-maintenance`,
+`mail-maintenance` mit `sent`, `failed`, `unknown` und `limit`, sowie
+`cron-result` mit `ok` und `durationMs`. Fehler werden ohne Stack-Traces,
+Providerantworten oder Mailinhalte protokolliert. `unknown > 0` erfordert
 Betreiberprüfung; solche Einträge werden nicht automatisch erneut versandt.
+Ein fehlgeschlagener Lauf beendet den Webserver nicht.
 
-Dieser Lauf bearbeitet **Mail-Retries und Order-/Finanzbeleg-Purges**. Die
-Purges verarbeiten nur archivierte Datensätze, deren gespeichertes `purgeAt`
-erreicht ist; Order-Frist 60 Tage, Finanzfrist 30 Tage. Das Laufprotokoll
-beweist die Ausführung, aber nicht, dass ein Datensatz tatsächlich fällig war.
-Siehe [Cron-Runbook](./hostinger-mail-cron.md).
+Für eine manuelle Prüfung bleibt `node scripts/cron.js` im Deployment mit
+derselben Runtime-Konfiguration verfügbar. Der CLI-Lauf ist einmalig und
+beendet sich nach Abschluss; er muss nicht zusätzlich geplant werden.
+Der Wartungslauf bearbeitet **Mail-Retries und Order-/Finanzbeleg-Purges**.
+Die Purges verarbeiten nur archivierte Datensätze, deren gespeichertes
+`purgeAt` erreicht ist; Order-Frist 60 Tage, Finanzfrist 30 Tage. Das
+Laufprotokoll beweist die Ausführung, aber nicht, dass ein Datensatz tatsächlich
+fällig war. Siehe [Wartungslauf-Runbook](./hostinger-mail-cron.md).
 
 ## 9. Release- und Go-live-Checkliste
 
@@ -394,10 +380,10 @@ Siehe [Cron-Runbook](./hostinger-mail-cron.md).
       Berechtigungen, Quoten, CORS und Lifecycle getestet.
 - [ ] WordPress-Loader, CSP/CORS, Formular, Anfrage, Admin-Login und Bild-Upload
       End-to-End getestet.
-- [ ] Cron-Verfügbarkeit und Mail-Retry-Lauf nachgewiesen; `UNKNOWN`-Verfahren
-      bekannt.
-- [ ] `scripts/cron.js` im Hostinger-Tarif ausgeführt und Purges für archivierte Aufträge
-      (60 Tage) sowie Finanzbelege (30 Tage) mit fälligen Testdatensätzen verifiziert.
+- [ ] App-interner Scheduler und Mail-Retry-Lauf anhand der App-Logs
+      nachgewiesen; `UNKNOWN`-Verfahren bekannt.
+- [ ] Purges für archivierte Aufträge (60 Tage) sowie Finanzbelege (30 Tage)
+      mit fälligen Testdatensätzen verifiziert.
 - [ ] Externe gesetzliche Rechnungs-/Gutschriftenaufbewahrung sowie
       Backup-/Restore-Verantwortung mit den zuständigen Betreibern freigegeben.
 - [ ] Rollback-Prozess für App-Build und Datenbankmigrationen dokumentiert.
@@ -405,6 +391,6 @@ Siehe [Cron-Runbook](./hostinger-mail-cron.md).
 Weiterführend:
 
 - [Betrieb und Konfiguration](./operations.md)
-- [Mail-Retry-Cron und `UNKNOWN`-Abgleich](./hostinger-mail-cron.md)
+- [App-interner Wartungslauf und `UNKNOWN`-Abgleich](./hostinger-mail-cron.md)
 - [GCS-Bucket einrichten](./gcs-bucket-setup.md)
 - [ADR 0008 – Verwaltete Hostinger Node.js-App](./adr/0008-hostinger-deployment.md)
