@@ -7,36 +7,42 @@ import { isSafeDiagnosticCode } from "./error-diagnostics.js";
 import { startCronScheduler } from "./cron-scheduler.js";
 
 const log = createLogger("server");
-let phase = "configuration";
-try {
-  const config = loadConfig();
-  phase = "initialization";
-  const { createApp } = await import("./app.js");
-  const { logCronEvent, runMaintenanceCron } = await import("./cron-job.js");
-  const app = createApp(config);
 
-  const legacyGoogleKeys = legacyGoogleKeyVariables();
-  if (legacyGoogleKeys.length > 0) {
-    log.warn({ event: "legacy-google-config-ignored", variables: legacyGoogleKeys }, "Use GOOGLE_MAPS_API_KEY.");
-  }
+async function startServer() {
+  let phase = "configuration";
+  try {
+    const config = loadConfig();
+    phase = "initialization";
+    const { createApp } = await import("./app.js");
+    const { logCronEvent, runMaintenanceCron } = await import("./cron-job.js");
+    const app = createApp(config);
 
-  phase = "listen";
-  const server = app.listen(config.port, config.host);
-  await once(server, "listening");
-  log.info({ event: "server-listening", host: config.host, port: config.port, nodeEnv: config.nodeEnv });
-  if (config.nodeEnv === "production") {
-    startCronScheduler(runMaintenanceCron, logCronEvent);
-  } else {
-    logCronEvent("cron-scheduler-disabled", { nodeEnv: config.nodeEnv });
+    const legacyGoogleKeys = legacyGoogleKeyVariables();
+    if (legacyGoogleKeys.length > 0) {
+      log.warn({ event: "legacy-google-config-ignored", variables: legacyGoogleKeys }, "Use GOOGLE_MAPS_API_KEY.");
+    }
+
+    phase = "listen";
+    const server = app.listen(config.port, config.host);
+    await once(server, "listening");
+    log.info({ event: "server-listening", host: config.host, port: config.port, nodeEnv: config.nodeEnv });
+    if (config.nodeEnv === "production") {
+      startCronScheduler(runMaintenanceCron, logCronEvent);
+    } else {
+      logCronEvent("cron-scheduler-disabled", { nodeEnv: config.nodeEnv });
+    }
+  } catch (error) {
+    const code = error instanceof Error && "code" in error ? error.code : undefined;
+    log.error({
+      event: "server-start-failed",
+      phase,
+      ...(error instanceof ConfigurationError
+        ? { errorCode: "INVALID_CONFIGURATION", setting: error.setting }
+        : typeof code === "string" && isSafeDiagnosticCode(code) ? { errorCode: code } : {}),
+    });
+    process.exitCode = 1;
   }
-} catch (error) {
-  const code = error instanceof Error && "code" in error ? error.code : undefined;
-  log.error({
-    event: "server-start-failed",
-    phase,
-    ...(error instanceof ConfigurationError
-      ? { errorCode: "INVALID_CONFIGURATION", setting: error.setting }
-      : typeof code === "string" && isSafeDiagnosticCode(code) ? { errorCode: code } : {}),
-  });
-  process.exitCode = 1;
 }
+
+// Hostinger's LiteSpeed runner loads the entrypoint with require().
+void startServer();

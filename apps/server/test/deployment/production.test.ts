@@ -7,7 +7,7 @@ import test from "node:test";
 import { setTimeout } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
-test("built single-process deployment serves API, both frontends and absolute loader assets", { timeout: 30_000 }, async (context) => {
+test("Hostinger's require entrypoint serves API, both frontends and absolute loader assets", { timeout: 30_000 }, async (context) => {
   const root = fileURLToPath(new URL("../../../../", import.meta.url));
   const probe = createServer();
   probe.listen(0, "127.0.0.1");
@@ -16,7 +16,7 @@ test("built single-process deployment serves API, both frontends and absolute lo
   assert.ok(address && typeof address !== "string");
   const port = address.port;
   await new Promise<void>((resolve, reject) => probe.close((error) => error ? reject(error) : resolve()));
-  const child = spawn(process.execPath, ["server.js"], {
+  const child = spawn(process.execPath, ["--input-type=commonjs", "-e", 'require("./server.js")'], {
     cwd: root, stdio: ["ignore", "pipe", "pipe"],
     env: {
       ...process.env, NODE_ENV: "production", HOST: "127.0.0.1", PORT: String(port),
@@ -32,7 +32,8 @@ test("built single-process deployment serves API, both frontends and absolute lo
   });
   let output = "";
   child.stdout.setEncoding("utf8").on("data", (chunk: string) => { output += chunk; });
-  child.stderr.resume();
+  let stderr = "";
+  child.stderr.setEncoding("utf8").on("data", (chunk: string) => { stderr += chunk; });
   let spawnError: Error | undefined;
   child.on("error", (error) => { spawnError = error; });
   context.after(async () => {
@@ -45,7 +46,7 @@ test("built single-process deployment serves API, both frontends and absolute lo
   let ready = false;
   for (let attempt = 0; attempt < 100; attempt++) {
     if (spawnError) throw spawnError;
-    assert.equal(child.exitCode, null, "production server exited before readiness");
+    assert.equal(child.exitCode, null, `production server exited before readiness:\n${output}${stderr}`);
     try {
       ready = (await fetch(`${base}/health`, { signal: AbortSignal.timeout(500) })).ok;
     } catch {

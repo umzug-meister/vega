@@ -290,12 +290,15 @@ Server und beide Frontends; kein automatischer Root-`postinstall`-Build.
 Build-Tools werden über `.npmrc`
 (`include=dev`) auch bei einer Produktionsinstallation installiert. Hostingers
 Express-Eingabedatei ist die versionierte Root-Datei `server.js`; `npm start`
-nutzt denselben Einstieg. Keine Builds oder Migrationen beim Serverstart.
+nutzt denselben Einstieg. LiteSpeed lädt ihn über `require()`. Deshalb darf
+der statische Modulgraph des Server-Einstiegs kein Top-Level-`await` enthalten;
+asynchrone Initialisierung erfolgt in der Startfunktion. Keine Builds oder
+Migrationen beim Serverstart.
 Details: [Hostinger-Setup](./hostinger-setup.md#3-nodejs-app-und-quellcode-bereitstellen).
 
 ```sh
 npm run typecheck && npm run lint && npm test && npm run build
-npm run test:deployment   # nach build: startet den kompilierten Server
+npm run test:deployment   # nach build: prüft u. a. den LiteSpeed-Ladeweg per require()
 ```
 
 DB-Tests nur gegen eine **separate leere Datenbank mit Namen auf `_test`**:
