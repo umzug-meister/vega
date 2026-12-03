@@ -59,13 +59,13 @@ gehört nur in `CORS_ALLOWED_ORIGINS`. Nach Änderungen an `.env` den Server neu
 ### Fehlerlogs und Diagnose
 
 Vega schreibt serverseitige Logs als NDJSON: eine JSON-Zeile je Ereignis
-mit `timestamp` (UTC/ISO 8601), `level` (Pino: `30` Info, `40` Warnung,
-`50` Fehler), `service: "vega"`, `component` und stabilem `event`.
+mit `timestamp` (UTC/ISO 8601), `level` (`info`, `warning`, `error`),
+`service: "vega"`, `component` und stabilem `event`.
 `time` (Unix-Millisekunden) bleibt für bestehende HTTP-Auswertungen verfügbar.
 `msg` ist optional; zum Filtern `component` und `event` verwenden.
 
 ```json
-{"level":30,"time":1796328000000,"timestamp":"2026-12-03T20:00:00.000Z","service":"vega","component":"cron","event":"cron-result","runId":"<uuid>","ok":true,"durationMs":28,"archive":{"orders":0,"invoices":0,"creditNotes":0,"reminderEvents":0},"mail":{"sent":0,"failed":0,"unknown":0,"limit":25}}
+{"level":"info","time":1796328000000,"timestamp":"2026-12-03T20:00:00.000Z","service":"vega","component":"cron","event":"cron-result","runId":"<uuid>","ok":true,"durationMs":28,"archive":{"orders":0,"invoices":0,"creditNotes":0,"reminderEvents":0},"mail":{"sent":0,"failed":0,"unknown":0,"limit":25}}
 ```
 
 Server, HTTP und Cron schreiben über `console.log` (stdout) in das normale

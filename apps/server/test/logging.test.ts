@@ -20,7 +20,7 @@ test("Better Auth's context logger retains severity but discards library message
 
   assert.equal(lines.length, 2);
   assert.ok(!lines.join("").includes(confidential));
-  for (const [index, level] of [40, 50].entries()) {
+  for (const [index, level] of ["warning", "error"].entries()) {
     const record = JSON.parse(lines[index]!);
     assert.equal(record.event, "better-auth-diagnostic");
     assert.equal(record.component, "auth");
@@ -44,7 +44,7 @@ test("Better Auth router failures are logged through the safe API error hook", a
   }));
   assert.equal(response.status, 403);
   const entry = lines.map((line) => JSON.parse(line)).find((record) => record.event === "better-auth-api-error");
-  assert.equal(entry?.level, 40);
+  assert.equal(entry?.level, "warning");
   assert.equal(entry?.statusCode, 403);
   assert.ok(!lines.join("").includes(confidential));
 });
@@ -62,7 +62,7 @@ test("postbuild writes parseable skip and error records to the appropriate strea
   assert.equal(skipped.stderr, "");
   const skipRecord = JSON.parse(skipped.stdout);
   assert.equal(skipRecord.event, "postbuild-migrations-skipped");
-  assert.equal(skipRecord.level, 30);
+  assert.equal(skipRecord.level, "info");
 
   const failed = run("true");
   assert.equal(failed.status, 1);
@@ -70,5 +70,5 @@ test("postbuild writes parseable skip and error records to the appropriate strea
   const failureRecord = JSON.parse(failed.stderr);
   assert.equal(failureRecord.event, "postbuild-migrations-failed");
   assert.equal(failureRecord.code, "DATABASE_URL_MISSING");
-  assert.equal(failureRecord.level, 50);
+  assert.equal(failureRecord.level, "error");
 });

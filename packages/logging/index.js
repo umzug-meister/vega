@@ -2,6 +2,9 @@ import pino from "pino";
 
 const options = {
   base: { service: "vega" },
+  formatters: {
+    level: (label) => ({ level: label === "warn" ? "warning" : label }),
+  },
   redact: {
     paths: ["req.headers", "req.body", "res.headers", "res.body", "err.stack", "err.cause"],
     remove: true,

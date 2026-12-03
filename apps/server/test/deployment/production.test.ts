@@ -103,7 +103,7 @@ test("Hostinger's require entrypoint serves API, both frontends and absolute loa
   assert.equal((await fetch(`${base}/api/admin/maintenance/smoke-test`, { method: "POST" })).status, 401);
   const records = output.trim().split("\n").map((line) => JSON.parse(line));
   assert.ok(records.some((record) => record.event === "server-listening" && record.component === "server" && record.port === port));
-  assert.ok(records.some((record) => record.event === "cron-scheduler-started" && record.component === "cron" && record.level === 30));
+  assert.ok(records.some((record) => record.event === "cron-scheduler-started" && record.component === "cron" && record.level === "info"));
   assert.ok(!records.some((record) => record.event === "http-request-completed"));
 });
 
@@ -159,7 +159,7 @@ test("startup logs identify invalid settings without emitting their values", () 
     assert.ok(!result.stdout.includes(confidential));
     const record = JSON.parse(result.stdout);
     assert.equal(record.event, "server-start-failed");
-    assert.equal(record.level, 50);
+    assert.equal(record.level, "error");
     assert.equal(record.phase, phase);
     assert.equal(record.errorCode, "INVALID_CONFIGURATION");
     assert.equal(record.setting, setting);

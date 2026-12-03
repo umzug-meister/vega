@@ -64,7 +64,7 @@ test("HTTP logs omit routine requests and sensitive request data", async (contex
     );
   }
   const records = logs.map((line) => JSON.parse(line));
-  assert.ok(records.every((record) => record.level >= 40));
+  assert.ok(records.every((record) => ["warning", "error"].includes(record.level)));
   assert.ok(records.every((record) => record.msg !== "request completed"));
 });
 
@@ -121,7 +121,7 @@ test("malformed JSON, oversized bodies and unsupported encodings return safe 4xx
       );
     assert.equal(record?.code, example.code);
     assert.equal(record?.statusCode, example.status);
-    assert.equal(record?.level, 40);
+    assert.equal(record?.level, "warning");
     assert.equal(record?.event, "http-request-rejected");
     assert.equal(record?.service, "vega");
     assert.equal(record?.component, "http");
@@ -130,7 +130,7 @@ test("malformed JSON, oversized bodies and unsupported encodings return safe 4xx
   }
   const output = logs.join("");
   const records = logs.map((line) => JSON.parse(line));
-  assert.ok(records.every((record) => record.level >= 40));
+  assert.ok(records.every((record) => ["warning", "error"].includes(record.level)));
   assert.ok(records.every((record) => record.msg !== "request completed"));
   assert.ok(!output.includes(confidential));
   assert.ok(!output.includes('"padding"'));
@@ -177,7 +177,7 @@ test("unexpected server failures remain visible without serializing error messag
   assert.equal(failure?.code, "INTERNAL_SERVER_ERROR");
   assert.equal(failure?.msg, "request failed: INTERNAL_SERVER_ERROR (P2002)");
   assert.equal(failure?.errorReason, undefined);
-  assert.equal(failure?.level, 50);
+  assert.equal(failure?.level, "error");
   assert.equal(failure?.errorName, "Error");
   assert.equal(failure?.errorCode, "P2002");
   assert.equal(failure?.event, "http-request-failed");
@@ -191,7 +191,7 @@ test("unexpected server failures remain visible without serializing error messag
       frame.startsWith("apps/server/src/"),
     ),
   );
-  assert.ok(records.every((record) => record.level >= 40));
+  assert.ok(records.every((record) => ["warning", "error"].includes(record.level)));
   assert.ok(records.every((record) => record.msg !== "request completed"));
   assert.ok(!logs.join("").includes(confidential));
   assert.ok(!JSON.stringify(result).includes(confidential));
