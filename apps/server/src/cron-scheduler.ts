@@ -1,6 +1,6 @@
 import type { CronLogger } from "./cron-runner.js";
 
-export const CRON_INTERVAL_MS = 5 * 60 * 1000;
+const CRON_INTERVAL_MS = 20 * 60 * 1000;
 export const CRON_TIME_ZONE = "Europe/Berlin";
 
 const START_HOUR = 5;

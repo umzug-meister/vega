@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { setImmediate } from "node:timers/promises";
 import {
-  CRON_INTERVAL_MS,
   isWithinCronWindow,
   startCronScheduler,
   type CronSchedulerRuntime,
@@ -19,7 +19,7 @@ test("cron window follows Berlin time across standard and daylight saving time",
   assert.equal(isWithinCronWindow(new Date("2026-07-15T21:00:00.000Z")), false);
 });
 
-test("scheduler aligns to five-minute boundaries and runs only inside the window", async () => {
+test("scheduler aligns to twenty-minute boundaries and runs only inside the window", async () => {
   let now = new Date("2026-12-03T03:59:00.000Z");
   let runs = 0;
   const scheduled: Array<{ callback: () => void; delayMs: number }> = [];
@@ -43,12 +43,24 @@ test("scheduler aligns to five-minute boundaries and runs only inside the window
   assert.equal(scheduled[0]?.delayMs, 60_000);
   now = new Date("2026-12-03T04:00:00.000Z");
   scheduled[0]?.callback();
-  await Promise.resolve();
+  await setImmediate();
   assert.equal(runs, 1);
-  assert.equal(scheduled[1]?.delayMs, CRON_INTERVAL_MS);
+  assert.equal(scheduled[1]?.delayMs, 20 * 60_000);
+
+  now = new Date("2026-12-03T04:20:00.000Z");
+  scheduled[1]?.callback();
+  await setImmediate();
+  assert.equal(runs, 2);
+
+  now = new Date("2026-12-03T21:40:00.000Z");
+  scheduled[2]?.callback();
+  await setImmediate();
+  assert.equal(runs, 3);
+  assert.equal(scheduled[3]?.delayMs, 20 * 60_000);
 
   now = new Date("2026-12-03T22:00:00.000Z");
-  scheduled[1]?.callback();
-  assert.equal(runs, 1);
+  scheduled[3]?.callback();
+  await setImmediate();
+  assert.equal(runs, 3);
   stop();
 });

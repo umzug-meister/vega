@@ -2,6 +2,7 @@ import "dotenv/config";
 import { once } from "node:events";
 import { createLogger } from "@vega/logging";
 import { legacyGoogleKeyVariables, loadConfig } from "./config.js";
+import { ConfigurationError } from "./configuration-error.js";
 import { isSafeDiagnosticCode } from "./error-diagnostics.js";
 import { startCronScheduler } from "./cron-scheduler.js";
 
@@ -33,7 +34,9 @@ try {
   log.error({
     event: "server-start-failed",
     phase,
-    ...(typeof code === "string" && isSafeDiagnosticCode(code) ? { errorCode: code } : {}),
+    ...(error instanceof ConfigurationError
+      ? { errorCode: "INVALID_CONFIGURATION", setting: error.setting }
+      : typeof code === "string" && isSafeDiagnosticCode(code) ? { errorCode: code } : {}),
   });
   process.exitCode = 1;
 }

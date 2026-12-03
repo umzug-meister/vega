@@ -12,10 +12,9 @@ Es gibt keinen öffentlichen Wartungsendpunkt und keinen zweiten Mail-Service.
 ## Was der Lauf tut
 
 - Der produktive Node-App-Prozess startet den Scheduler nach dem Serverstart.
-  Alle fünf
-  Minuten zwischen 05:00 und 23:00 Uhr Europe/Berlin ruft derselbe Wartungslauf
-  `deliverDueOutboxMail()` für `PENDING`/`FAILED` mit
-  `nextAttemptAt <= now`, max. `MAIL_MAINTENANCE_LIMIT`, Default 25, Cap 200).
+  Alle 20 Minuten zwischen 05:00 und 23:00 Uhr Europe/Berlin ruft der Wartungslauf
+  `deliverDueOutboxMail()` für `PENDING`/`FAILED` mit `nextAttemptAt <= now` auf
+  (`MAIL_MAINTENANCE_LIMIT`: Standard 25, maximal 200).
 - Derselbe Lauf löscht Orders mit `archivedAt` und fälligem `purgeAt` (60 Tage)
   sowie archivierte Rechnungen, Gutschriften und Mahnungen mit fälligem
   `purgeAt` (je 30 Tage). Wiederhergestellte Datensätze werden nicht gelöscht.
@@ -66,8 +65,8 @@ ausdrücklich ein neuer Entwurf mit neuer Kennung gestartet werden.
 ## Ausführung im App-Prozess
 
 Ein eigener Job im hPanel ist nicht anzulegen. Der Scheduler läuft im
-Webserver-Prozess auf den nächsten Fünf-Minuten-Zeitpunkt ausgerichtet und
-führt Jobs von 05:00 bis einschließlich 22:55 Uhr Europe/Berlin aus. Er nutzt
+Webserver-Prozess alle 20 Minuten (`:00`, `:20`, `:40`) von 05:00 bis
+einschließlich 22:40 Uhr Europe/Berlin. Er nutzt
 die serverseitige Runtime-Konfiguration der App:
 `DATABASE_URL`, `BETTER_AUTH_SECRET` (≥ 32 Zeichen), `APP_BASE_URL`,
 `HOSTINGER_MAIL_API_TOKEN` und `HOSTINGER_MAILBOX_RESOURCE_ID`.

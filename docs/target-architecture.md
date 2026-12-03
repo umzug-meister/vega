@@ -164,7 +164,7 @@ WordPress bleibt CMS und Einbettungsfläche. Es ist nicht länger Order-Backend,
 - Öffentliche und geschützte API-Router getrennt registrieren.
 - Request-ID, strukturierte Logs, Rate-Limits, CSP und Security-Headers zentral konfigurieren.
 - Node-Laufzeit, Wartungsbefehle und Vega-Skripte verwenden denselben Pino-JSON-Logger. Bibliotheksdiagnosen nur über unterstützte Hooks und mit freigegebenen Feldern übernehmen; Browser-, Tool- und Hosting-Ausgabe bleibt getrennt (siehe [Betriebsdokumentation](./operations.md#fehlerlogs-und-diagnose)).
-- Interner Maintenance-Scheduler im Node-Prozess: alle fünf Minuten von 05:00 bis vor 23:00 Uhr Europe/Berlin; kein ungeschützter öffentlicher Purge-Endpunkt.
+- Interner Maintenance-Scheduler im Node-Prozess: alle 20 Minuten von 05:00 bis vor 23:00 Uhr Europe/Berlin; kein ungeschützter öffentlicher Purge-Endpunkt.
 
 ### Domain Services
 
@@ -359,9 +359,7 @@ Alle Rechte werden im Backend geprüft. `Admin` hat alle Rechte; `Kundenberater`
   abzufangen (siehe `hostinger-mail-cron.md`).
 - Auftragseigene Outbox-Inhalte und Mailereignisse werden beim Order-Purge
   ebenfalls gelöscht. Nicht auftragsgebundene Auth-Mails sind davon unabhängig.
-- Katalog-/Preisstammdaten werden manuell gepflegt; der ausdrücklich gestartete
-  Legacy-Katalogimport ersetzt den vollständigen Katalog (siehe
-  `operations.md`), nicht Auftrags- oder Kundendaten.
+- Katalog-/Preisstammdaten werden manuell gepflegt.
 
 ## API-Sicherheitsgrenze
 
@@ -425,7 +423,7 @@ Alle Rechte werden im Backend geprüft. `Admin` hat alle Rechte; `Kundenberater`
 | Invoice PDF                            | bei Bedarf aus aktuellem DB-Stand; nicht persistent in App/GCS                                                                                                |
 
 Der Node-App-Prozess startet den Maintenance-Scheduler nach dem Serverstart.
-Er führt alle fünf Minuten zwischen 05:00 und 23:00 Uhr Europe/Berlin
+Er führt alle 20 Minuten zwischen 05:00 und 23:00 Uhr Europe/Berlin
 Archiv-Purges und fällige Mail-Retries aus. Der Lauf ist auf eine App-Instanz
 ausgelegt; `scripts/cron.js` bleibt als manueller Einstieg für Prüfungen
 erhalten. Jeder Purge-Delete ist auf `archivedAt` und `purgeAt <= now`

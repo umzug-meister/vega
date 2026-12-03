@@ -92,7 +92,7 @@ Details: [Betrieb und Konfiguration](./operations.md#datenbank).
    Installation und Build bleiben getrennt; es gibt keinen Root-`postinstall`-
    Build. `.npmrc` installiert mit `include=dev` die Build-Werkzeuge auch bei
    `NODE_ENV=production`. Der normale Build führt keine Migrationen, keinen
-   Seed und keinen Legacy-Import aus und startet keinen Server.
+   Seed aus und startet keinen Server.
    Falls weitere Befehlsfelder vorhanden sind, gilt:
 
    ```sh
@@ -123,7 +123,6 @@ vorübergehend erweitert:
 1. Prisma-Client generieren, TypeScript prüfen, Server und beide Frontends bauen.
 2. `npm run db:migrate:deploy` ausführen.
 3. `npm run db:seed` für den Erstadmin ausführen.
-4. `npm run db:import-legacy-catalog -- --apply` ausführen.
 
 Die Schritte waren mit `&&` verkettet, sodass ein Fehler die weiteren Schritte
 verhindert hätte. Die benötigten Werte `DATABASE_URL`, `INITIAL_ADMIN_EMAIL`
@@ -144,9 +143,8 @@ oder einen Build mit unklarer `DATABASE_URL` aktivieren.
 `INITIAL_ADMIN_EMAIL` und `INITIAL_ADMIN_PASSWORD` anschließend im hPanel
 entfernen und die App neu starten. Initialpasswort ändern und TOTP einrichten.
 
-**Nicht als regulären Releaseprozess wiederholen:** Der Legacy-Import ersetzt
-den aktuellen Katalog. Seed und Import gehören nicht zum regulären Build- oder
-Migrationsschritt.
+Der Seed dient nur der Erstinstallation und gehört nicht zum regulären
+Build- oder Migrationsschritt. Katalogdaten werden in der Admin-App gepflegt.
 Vor Datenbankänderungen eine Sicherung erstellen. Ein fehlgeschlagenes
 Deployment oder ein Commit-Revert macht Datenbankänderungen nicht rückgängig.
 
@@ -335,11 +333,11 @@ Nach dem Neustart:
 
 Der Scheduler startet automatisch mit dem produktiven Node-App-Prozess
 (`NODE_ENV=production`). Ein separater
-Cron-Job im hPanel ist nicht erforderlich. Er läuft alle fünf Minuten nach
-Europe/Berlin-Zeit von 05:00 Uhr bis einschließlich 22:55 Uhr. Nach 23:00 Uhr
+Cron-Job im hPanel ist nicht erforderlich. Er läuft alle 20 Minuten nach
+Europe/Berlin-Zeit von 05:00 Uhr bis einschließlich 22:40 Uhr. Ab 23:00 Uhr
 wartet er bis zum nächsten Betriebsfenster. Der App-Prozess muss dafür
-dauerhaft laufen; nach einem Neustart wird beim nächsten Fünf-Minuten-Zeitpunkt
-weitergearbeitet.
+dauerhaft laufen; nach einem Neustart wird zum nächsten geplanten Zeitpunkt
+im Betriebsfenster weitergearbeitet.
 
 Der Scheduler verwendet dieselben serverseitigen Runtime-Variablen wie die
 Anwendung, insbesondere `DATABASE_URL`, `APP_BASE_URL`,

@@ -11,7 +11,7 @@ Der Node-App-Prozess verarbeitet Order-Purges nach 60 Tagen, Finanzbeleg-Purges 
 
 ### Ergänzung vom 2026-12-03
 
-Der Scheduler startet mit dem Express-Prozess und läuft alle fünf Minuten
+Der Scheduler startet mit dem Express-Prozess und läuft alle 20 Minuten
 zwischen 05:00 und 23:00 Uhr Europe/Berlin. Ein separater Hostinger-Cronjob ist
 nicht erforderlich. Der produktive Betrieb ist auf eine App-Instanz ausgelegt;
 bei einer späteren Skalierung auf mehrere Instanzen muss vorab eine

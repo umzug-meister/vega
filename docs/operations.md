@@ -74,6 +74,10 @@ bleiben die maschinenlesbaren Ergebnisse auf stdout und Fehler auf stderr;
 Ereignisnamen, Nutzdatenfelder und Exit-Codes ändern sich nicht. Für
 Prisma-Warnungen und CLI-Fehler stderr mit erfassen.
 
+Bei ungültiger Startkonfiguration nennt `server-start-failed` mit
+`errorCode: "INVALID_CONFIGURATION"` die betroffene Variable in `setting`,
+ohne den konfigurierten Wert auszugeben.
+
 Unerwartete Serverfehler werden mit `requestId`, Methode/Pfad, HTTP-Status,
 Fehlerklasse, einer stabilen Kategorie (`errorReason`, z. B.
 `database-input-validation`) und – sofern vorhanden – einem streng geprüften
@@ -234,31 +238,6 @@ erfolgreichen Build `npm run db:migrate:deploy` aus. Das ist ein expliziter
 Opt-in für einen kontrollierten Deployment-Build, kein Ersatz für Backup- und
 Zieldatenbankprüfung. Details zum Hostinger-Ablauf stehen in
 [`hostinger-setup.md`](./hostinger-setup.md).
-
-### Legacy-Katalogimport
-
-`npm run db:import-legacy-catalog` liest den Katalog der Bestands-App
-(`umzug-meister.de/wp-json/um-configurator/v1`) und überträgt ihn in die
-aktuellen Katalogtabellen:
-
-```sh
-npm run db:import-legacy-catalog             # Vorschau ohne Datenänderung
-npm run db:import-legacy-catalog -- --apply  # schreibt transaktional
-```
-
-Der Import ersetzt den gesamten Katalog (Kategorien, Möbel mit
-Kategorie-Verknüpfungen, Services, Packmaterial, Angebote) sowie `boxCbm` und
-`kleiderboxCbm` in `appSettings`; die Transaktion ist dabei atomar. Er
-übernimmt nur Felder der Zielstruktur: Legacy-`t35` wird zu `trucks`,
-`desc`/`description` zu `description`, `imgUrl` zu `media`; die entfernten
-Felder (`montagePrice`, `extraPrice`, `bulky`, `m100`, `m150`, `colli`, Slug)
-und `Counter`-Zähler werden verworfen. Schrittgrößen 0,5 und 1 werden übernommen;
-andere Schrittgrößen werden auf 1
-gesetzt und als Hinweis gemeldet. Datensätze ohne Namen oder Kategorie sowie
-mit ungültigen Preisen/Volumen werden übersprungen und als Hinweis gemeldet.
-Der Plan liegt in
-`apps/server/src/catalog/legacy-import.ts`, das Skript in
-`prisma/import-legacy-catalog.ts`.
 
 ## Erstadmin
 
