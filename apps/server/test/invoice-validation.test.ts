@@ -188,6 +188,23 @@ test("invoice, credit, due amounts and reminder amounts reject nonfinite and out
   );
 });
 
+test("invoices and credit notes accept negative unit prices while totals stay nonnegative", () => {
+  const discount = { description: "Rabatt 10%", quantity: 1, unitPrice: -120 };
+  const base = { description: "Umzug", quantity: 1, unitPrice: 1200 };
+  const accepted = validateInvoice({ ...input, entries: [base, discount] });
+  assert.equal(accepted.ok, true);
+  if (accepted.ok) assert.deepEqual(accepted.value.entries, [base, discount]);
+  assert.equal(validateCreditNote({ ...credit, entries: [base, discount] }).ok, true);
+  for (const entries of [
+    [{ ...base, unitPrice: 100 }, discount],
+    [base, { ...discount, quantity: -1, unitPrice: 120 }],
+    [base, { ...discount, unitPrice: -MAX_INVOICE_AMOUNT - 1 }],
+  ]) {
+    assert.equal(validateInvoice({ ...input, entries }).ok, false);
+    assert.equal(validateCreditNote({ ...credit, entries }).ok, false);
+  }
+});
+
 test("financial input bounds collections and strings, strips arbitrary entry properties", () => {
   const entry = { description: "x", quantity: 1, unitPrice: 2 };
   assert.equal(
