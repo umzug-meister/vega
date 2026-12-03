@@ -344,10 +344,10 @@ Anwendung, insbesondere `DATABASE_URL`, `APP_BASE_URL`,
 `HOSTINGER_MAIL_API_TOKEN` und `HOSTINGER_MAILBOX_RESOURCE_ID`. Separate
 Cron-Umgebungsvariablen oder Zugangsdaten sind nicht einzurichten.
 
-Jeder Lauf schreibt strukturierte JSON-Zeilen in das normale App-Log:
-`cron-start`, Phasen-/Progress-Ereignisse, `archive-maintenance`,
-`mail-maintenance` mit `sent`, `failed`, `unknown` und `limit`, sowie
-`cron-result` mit `ok` und `durationMs`. Fehler werden ohne Stack-Traces,
+Jeder Lauf schreibt zwei JSON-Zeilen in das normale App-Log: `cron-start` und
+`cron-result` mit `ok`, `durationMs`, den Purge-Zählern in `archive` sowie
+`sent`, `failed`, `unknown` und `limit` in `mail`. Fehlgeschlagene Phasen
+ergänzen `archive-maintenance-failed` bzw. `mail-maintenance-failed`. Fehler werden ohne Stack-Traces,
 Providerantworten oder Mailinhalte protokolliert. `unknown > 0` erfordert
 Betreiberprüfung; solche Einträge werden nicht automatisch erneut versandt.
 Ein fehlgeschlagener Lauf beendet den Webserver nicht.

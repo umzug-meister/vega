@@ -16,20 +16,14 @@ export function runMaintenanceCron(log: CronLogger = logCronEvent): Promise<bool
   const runId = randomUUID();
   return runCron(
     {
-      archive: (onProgress) =>
-        runArchiveMaintenance(new Date(), undefined, onProgress),
-      mail: async (onProgress) => {
+      archive: () => runArchiveMaintenance(new Date()),
+      mail: async () => {
         const config = loadConfig();
         const mailService = createConfiguredMailService(config);
         if (!mailService) throw new Error("Mail transport is not configured.");
 
         const limit = resolveMaintenanceLimit(process.env.MAIL_MAINTENANCE_LIMIT);
-        const result = await runMailMaintenance(
-          mailService,
-          limit,
-          undefined,
-          onProgress,
-        );
+        const result = await runMailMaintenance(mailService, limit);
         return { ...result, limit };
       },
     },

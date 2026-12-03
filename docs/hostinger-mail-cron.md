@@ -84,10 +84,11 @@ Konfiguration, ist aber nicht zusätzlich im Hosting zu planen.
 
 ## Verifikation (Release-Nachweis)
 
-1. Im App-Log die JSON-Zeilen prüfen: `cron-scheduler-started`, `cron-start`,
-   `cron-step`, `*-progress`, `archive-maintenance` mit Purge-Zählern,
-   `mail-maintenance` mit `sent`, `failed`, `unknown` und `limit` sowie
-   `cron-result` mit `ok` und `durationMs`.
+1. Im App-Log die JSON-Zeilen prüfen: `cron-scheduler-started`, je Lauf
+   `cron-start` und `cron-result` mit `ok`, `durationMs`, den Purge-Zählern in
+   `archive` und `sent`, `failed`, `unknown` und `limit` in `mail`. Bei Fehlern
+   erscheint zusätzlich `archive-maintenance-failed` bzw.
+   `mail-maintenance-failed`.
    Einträge desselben Laufs haben dieselbe `runId` und `component: "cron"`.
    Das Format steht in [Betrieb und Konfiguration](./operations.md#fehlerlogs-und-diagnose).
 2. In der Datenbank prüfen, dass fällige `EmailOutbox`-Einträge auf `SENT`

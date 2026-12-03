@@ -1,26 +1,16 @@
-import type {
-  ArchiveMaintenanceProgress,
-  ArchiveMaintenanceResult,
-} from "./maintenance/archive-maintenance.js";
-import type {
-  MailMaintenanceProgress,
-  MailMaintenanceResult,
-} from "./mail/mail-outbox-service.js";
+import type { ArchiveMaintenanceResult } from "./maintenance/archive-maintenance.js";
+import type { MailMaintenanceResult } from "./mail/mail-outbox-service.js";
 import { isSafeDiagnosticCode } from "./error-diagnostics.js";
 
 export type CronLogFields = Record<string, unknown>;
 export type CronLogger = (event: string, fields?: CronLogFields) => void;
 
 export interface CronDependencies {
-  archive: (
-    onProgress: (progress: ArchiveMaintenanceProgress) => void,
-  ) => Promise<ArchiveMaintenanceResult>;
-  mail: (
-    onProgress: (progress: MailMaintenanceProgress) => void,
-  ) => Promise<MailMaintenanceResult & { limit: number }>;
+  archive: () => Promise<ArchiveMaintenanceResult>;
+  mail: () => Promise<MailMaintenanceResult & { limit: number }>;
 }
 
-/** Runs both maintenance phases, logs safe progress lines, and reports overall success. */
+/** Runs both maintenance phases, logs start, failures and one result line, and reports overall success. */
 export async function runCron(
   dependencies: CronDependencies,
   log: CronLogger,
@@ -36,12 +26,8 @@ export async function runCron(
     cwd: process.cwd(),
   });
 
-  log("cron-step", { step: "archive-maintenance", status: "started" });
   try {
-    archive = await dependencies.archive((progress) => {
-      log("archive-maintenance-progress", { ...progress });
-    });
-    log("archive-maintenance", { ...archive });
+    archive = await dependencies.archive();
   } catch (error) {
     failed = true;
     log("archive-maintenance-failed", {
@@ -50,12 +36,8 @@ export async function runCron(
     });
   }
 
-  log("cron-step", { step: "mail-maintenance", status: "started" });
   try {
-    mail = await dependencies.mail((progress) => {
-      log("mail-maintenance-progress", { ...progress });
-    });
-    log("mail-maintenance", { ...mail });
+    mail = await dependencies.mail();
   } catch (error) {
     failed = true;
     log("mail-maintenance-failed", {
