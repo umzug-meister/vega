@@ -53,7 +53,11 @@ test("renders the legacy-styled invoice layout as a server-side PDF", async () =
   assert.equal(pdf.subarray(0, 4).toString("ascii"), "%PDF");
   assert.equal(pdf.subarray(-6).toString("ascii"), "%%EOF\n");
   assert.equal(pdf.toString("latin1").match(/\/Type \/Page\b/gu)?.length, 1);
-  assert.equal(invoicePdfFilename(invoice), "R-R-42 Beispiel GmbH.pdf");
+  assert.equal(invoicePdfFilename(invoice), "R-42 Beispiel GmbH.pdf");
+  assert.equal(
+    invoicePdfFilename({ ...invoice, invoiceNumber: "42" }),
+    "R-42 Beispiel GmbH.pdf",
+  );
 });
 
 interface TextCall {

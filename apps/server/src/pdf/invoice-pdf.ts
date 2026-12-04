@@ -18,4 +18,9 @@ export async function generateInvoicePdf(invoice: Invoice): Promise<Buffer> {
   doc.end(); return done;
 }
 
-export function invoicePdfFilename(invoice: Invoice): string { return `R-${invoice.invoiceNumber} ${filenameName(invoice.company, invoice.customerNameSnapshot, "Rechnung")}.pdf`; }
+export function invoicePdfFilename(invoice: Invoice): string {
+  const invoiceNumber = invoice.invoiceNumber.startsWith("R-")
+    ? invoice.invoiceNumber
+    : `R-${invoice.invoiceNumber}`;
+  return `${invoiceNumber} ${filenameName(invoice.company, invoice.customerNameSnapshot, "Rechnung")}.pdf`;
+}
