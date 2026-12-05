@@ -135,6 +135,15 @@ test("missing providers are skipped and a missing referenced build asset fails",
   assert.ok(result.checks.slice(2).every((check) => check.status === "skipped"));
 });
 
+test("smoke test reports an unavailable active version without suppressing other checks", async (context) => {
+  mockDatabase(context, async () => [{ ok: 1 }]);
+  const result = await runSetupSmokeTest(loadConfig(env), async () => {
+    throw new Error("ACTIVE_CUSTOMER_FORM_UNAVAILABLE");
+  }, AbortSignal.timeout(1000));
+  assert.equal(result.checks.find((check) => check.id === "database")?.status, "ok");
+  assert.equal(result.checks.find((check) => check.id === "customer-form")?.status, "error");
+});
+
 test("provider failures are isolated and never expose messages, tokens or raw responses", async (context) => {
   const directory = await buildFixture(context);
   mockDatabase(context, async () => { throw new Error("mysql://secret@private"); });
@@ -296,6 +305,10 @@ test("setup API rejects anonymous, advisor, blocked and incomplete admins before
   context.mock.method(auth.api, "getSession", async () => user ? { user: { id: "setup-admin", ...user }, session: {} } : null);
   let queries = 0;
   mockDatabase(context, async () => { queries++; return [{ ok: 1 }]; });
+  const settings = prisma.appSettings;
+  const findUniqueOrThrow = settings.findUniqueOrThrow;
+  Reflect.set(settings, "findUniqueOrThrow", async () => ({ activeCustomerFormVersion: "v1" }));
+  context.after(() => { Reflect.set(settings, "findUniqueOrThrow", findUniqueOrThrow); });
   const app = createApp(config, { auth, logStream: { write() {} } });
   const server = app.listen(0, "127.0.0.1");
   await once(server, "listening");

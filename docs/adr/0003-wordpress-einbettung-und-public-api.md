@@ -34,6 +34,15 @@ Die öffentliche Website bleibt WordPress. Das aktuelle Formular wird als Script
 - CORS wird nicht als Sicherheitsgrenze behandelt.
 - Vor Umsetzung ist der Loader mit WordPress/Hostinger Routing und der Origin-Allowlist zu verifizieren.
 
+## Formularversionen
+
+Formularversionen werden getrennt unter `apps/customer-form/vN` gepflegt und
+gemeinsam deployt. Die aktive Version wird von Administratoren in der Wartung
+gewählt und bei jedem Loader-Aufruf aus der Datenbank gelesen; direkte
+Versionslinks bleiben öffentlich. Änderungen überschreiben den jeweiligen
+Build. Für alte, zwischengespeicherte Asset-URLs gibt es keinen Redirect und
+keine Archivierung; deren Behandlung erfolgt separat.
+
 ## Lokaler Umsetzungsstand (2026-10-09)
 
 Der Loader `/customer-form/loader.js` liest die Vite-Manifestdatei und liefert

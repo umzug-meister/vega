@@ -16,7 +16,7 @@ import {
 import {
   validateCustomerFormInput,
   validateOrderCreateInput,
-} from "../../server/src/orders/order-input.js";
+} from "../../../server/src/orders/order-input.js";
 import { imageDimensions } from "../src/ImageUploader.js";
 
 const resources: FormResources = {

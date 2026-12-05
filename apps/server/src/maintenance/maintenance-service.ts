@@ -87,7 +87,7 @@ async function providerJson(url: string, init: RequestInit, signal: AbortSignal)
 
 export async function runSetupSmokeTest(
   config: AppConfig,
-  buildDirectory: string,
+  buildDirectory: string | (() => Promise<string>),
   signal: AbortSignal,
   geminiClient: GeminiClient | null = config.gemini ? new VertexGeminiClient(config.gemini) : null,
 ): Promise<SetupSmokeTestDto> {
@@ -114,7 +114,9 @@ export async function runSetupSmokeTest(
       const result = await prisma.$queryRaw<Array<{ ok: number }>>`SELECT 1 AS ok`;
       if (result[0]?.ok !== 1) throw new Error("INVALID_DATABASE_RESPONSE");
     }, "Datenbankverbindung und SELECT erfolgreich; keine Daten verändert."),
-    check("customer-form", "Kundenformular-Build", true, () => checkCustomerFormBuild(buildDirectory),
+    check("customer-form", "Kundenformular-Build", true, async () => checkCustomerFormBuild(
+      typeof buildDirectory === "string" ? buildDirectory : await buildDirectory(),
+    ),
       "Manifest und referenzierte JS-/CSS-Dateien vorhanden. WordPress/CORS/CSP separat im Browser prüfen."),
     check("mail", "Hostinger Mail", Boolean(config.mail), async () => {
       const mail = config.mail;

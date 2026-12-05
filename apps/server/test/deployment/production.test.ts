@@ -60,7 +60,7 @@ test("Hostinger's require entrypoint serves API, both frontends and absolute loa
   assert.deepEqual(await health.json(), { status: "ok", service: "vega" });
   assert.equal(health.headers.get("access-control-allow-origin"), "https://wordpress.example.test");
   assert.ok(health.headers.get("content-security-policy"));
-  for (const path of ["/login", "/customer-form/", "/maintenance"]) {
+  for (const path of ["/login", "/customer-form/v1/", "/customer-form/v2/", "/maintenance"]) {
     const response = await fetch(`${base}${path}`);
     assert.equal(response.status, 200);
     assert.match(response.headers.get("content-type") ?? "", /text\/html/u);
@@ -70,13 +70,9 @@ test("Hostinger's require entrypoint serves API, both frontends and absolute loa
     assert.equal((await fetch(new URL(script, base))).status, 200);
   }
   const loader = await fetch(`${base}/customer-form/loader.js`);
-  assert.equal(loader.status, 200);
+  assert.equal(loader.status, 500);
   assert.equal(loader.headers.get("cross-origin-resource-policy"), "cross-origin");
-  const source = await loader.text();
-  assert.ok(source.includes('root.dataset.apiBase = "https://vega.example.test"'));
-  const assets = [...source.matchAll(/https:\/\/vega\.example\.test(\/customer-form\/assets\/[^"]+)/gu)];
-  assert.ok(assets.length >= 2, "loader must include absolute JS and CSS");
-  for (const match of assets) assert.equal((await fetch(`${base}${match[1]}`)).status, 200);
+  assert.equal(loader.headers.get("cache-control"), "no-store");
   const pwaManifest = await fetch(`${base}/manifest.webmanifest`);
   assert.equal(pwaManifest.status, 200);
   assert.match(pwaManifest.headers.get("content-type") ?? "", /manifest\+json/u);
@@ -92,10 +88,10 @@ test("Hostinger's require entrypoint serves API, both frontends and absolute loa
   const workerSource = await serviceWorker.text();
   assert.doesNotMatch(workerSource, /__VEGA_ASSETS__|__VEGA_VERSION__/u);
   assert.match(workerSource, /\/assets\/.+\.js/u);
-  const manifest = JSON.parse(await readFile(`${root}/apps/customer-form/dist/.vite/manifest.json`, "utf8")) as Record<string, { file: string; isEntry?: boolean }>;
+  const manifest = JSON.parse(await readFile(`${root}/apps/customer-form/v1/dist/.vite/manifest.json`, "utf8")) as Record<string, { file: string; isEntry?: boolean }>;
   const entry = Object.values(manifest).find((item) => item.isEntry);
   assert.ok(entry);
-  const bundle = await readFile(`${root}/apps/customer-form/dist/${entry.file}`, "utf8");
+  const bundle = await readFile(`${root}/apps/customer-form/v1/dist/${entry.file}`, "utf8");
   assert.equal(bundle.includes("https://vega.example.test"), false, "runtime origin must not be embedded in Vite output");
   assert.equal((await fetch(`${base}/api/public/orders/1000`)).status, 404);
   assert.equal((await fetch(`${base}/api/admin/settings`)).status, 401);

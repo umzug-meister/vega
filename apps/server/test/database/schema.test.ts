@@ -94,6 +94,7 @@ test("fresh migrations initialize only technical sequences/settings, with the co
   const settings = await prisma.appSettings.findUniqueOrThrow({
     where: { id: 1 },
   });
+  assert.equal(settings.activeCustomerFormVersion, "v1");
   for (const key of [
     "boxCbm",
     "kleiderboxCbm",
@@ -116,6 +117,16 @@ test("fresh migrations initialize only technical sequences/settings, with the co
     prisma.catalogFurniture.count(),
   ]);
   assert.ok(counts.every((count) => count === 0));
+});
+
+test("customer form selection is stored independently of the settings revision", async () => {
+  await rollback(async (transaction) => {
+    const before = await transaction.appSettings.findUniqueOrThrow({ where: { id: 1 } });
+    await transaction.appSettings.update({ where: { id: 1 }, data: { activeCustomerFormVersion: "v2" } });
+    const after = await transaction.appSettings.findUniqueOrThrow({ where: { id: 1 } });
+    assert.equal(after.activeCustomerFormVersion, "v2");
+    assert.equal(after.revision, before.revision);
+  });
 });
 
 test("database constraints enforce unique numbers, independent copies and independently retained financial records", async () => {

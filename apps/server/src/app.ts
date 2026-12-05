@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import cors from "cors";
 import express, { type ErrorRequestHandler } from "express";
@@ -39,6 +39,7 @@ import { createCustomerFormRouter } from "./customer-form-routes.js";
 import { createSettingsRouter } from "./settings/settings-routes.js";
 import { createConfiguredInboxRouter } from "./inbox/inbox-routes.js";
 import { createMaintenanceRouter } from "./maintenance/maintenance-routes.js";
+import { activeCustomerFormVersion, customerFormEntry } from "./maintenance/customer-form-versions.js";
 import { createRouteRouter } from "./maps/route-routes.js";
 import { createAdminPlacesRouter } from "./maps/admin-places-routes.js";
 import { createStaffRouter } from "./staff/staff-routes.js";
@@ -49,18 +50,18 @@ import {
 } from "./staff/signature-name.js";
 
 const adminBuild = fileURLToPath(new URL("../../admin/dist", import.meta.url));
-const customerFormBuild = fileURLToPath(
-  new URL("../../customer-form/dist", import.meta.url),
-);
+const defaultCustomerFormVersions = fileURLToPath(new URL("../../customer-form", import.meta.url));
 
 export function createApp(
   config: AppConfig,
   dependencies: {
     auth?: ReturnType<typeof createAuth>;
     logStream?: HttpLogOptions["stream"];
+    customerFormVersions?: string;
   } = {},
 ) {
   const app = express();
+  const customerFormVersions = dependencies.customerFormVersions ?? defaultCustomerFormVersions;
   // Operator-approved single-hop assumption; limitations: docs/operations.md.
   app.set("trust proxy", 1);
   const auth = dependencies.auth ?? createAuth(config);
@@ -291,7 +292,7 @@ export function createApp(
   app.use(
     "/api/admin/maintenance",
     requireAdmin(auth),
-    createMaintenanceRouter(config, customerFormBuild),
+    createMaintenanceRouter(config, customerFormVersions),
   );
   app.use(
     "/api/admin/settings",
@@ -512,23 +513,10 @@ export function createApp(
     async (_req, res, next) => {
       try {
         res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
-        const manifestPath = `${customerFormBuild}/.vite/manifest.json`;
-        if (!existsSync(manifestPath))
-          return res
-            .status(503)
-            .type("text/javascript")
-            .send(
-              'throw new Error("Vega customer form build is unavailable");',
-            );
-        const manifest = JSON.parse(
-          await readFile(manifestPath, "utf8"),
-        ) as Record<
-          string,
-          { isEntry?: boolean; file: string; css?: string[] }
-        >;
-        const entry = Object.values(manifest).find((item) => item.isEntry);
-        if (!entry) throw new Error("CUSTOMER_FORM_ENTRY_MISSING");
-        const base = new URL("/customer-form/", config.appBaseUrl);
+        res.setHeader("Cache-Control", "no-store");
+        const version = await activeCustomerFormVersion();
+        const entry = await customerFormEntry(customerFormVersions, version);
+        const base = new URL(`/customer-form/${version}/`, config.appBaseUrl);
         const asset = new URL(entry.file, base).href;
         const css = (entry.css ?? []).map((file) => new URL(file, base).href);
         res.type("text/javascript").send(`(() => {
@@ -551,17 +539,28 @@ import(${JSON.stringify(asset)}).catch(() => { root.textContent = "Das Umzugsfor
     },
   );
   app.use(
-    "/customer-form",
+    "/customer-form/:version",
     assetRateLimit,
-    (_req, res, next) => {
+    (req, res, next) => {
       res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
-      next();
+      const version = req.params.version;
+      if (typeof version !== "string" || !/^v[1-9]\d*$/u.test(version)) return next();
+      return express.static(join(customerFormVersions, version, "dist"), {
+        setHeaders(response, path) {
+          if (path.endsWith("index.html")) response.setHeader("Cache-Control", "no-store");
+        },
+      })(req, res, next);
     },
-    express.static(customerFormBuild, { index: false, fallthrough: true }),
   );
-  app.get(/^\/customer-form\/?$/, assetRateLimit, (_req, res, next) => {
-    if (!existsSync(`${customerFormBuild}/index.html`)) return next();
-    return res.sendFile(`${customerFormBuild}/index.html`);
+  app.get(/^\/customer-form\/?$/, assetRateLimit, async (_req, res, next) => {
+    try {
+      res.setHeader("Cache-Control", "no-store");
+      const version = await activeCustomerFormVersion();
+      await customerFormEntry(customerFormVersions, version);
+      res.sendFile(join(customerFormVersions, version, "dist", "index.html"));
+    } catch (error) {
+      next(error);
+    }
   });
 
   app.use(

@@ -54,6 +54,60 @@ test("Maintenance is a standalone admin-only page, with the former setup URL red
   assert.equal(resolveAdminRoute("/options")?.settingsArea, "options");
 });
 
+test("customer form tab displays versions and activates the chosen version", async (context) => {
+  let active = "v1";
+  context.mock.method(globalThis, "fetch", async (url: string, init?: RequestInit) => {
+    if (url === "/api/admin/maintenance") return Response.json({ data: info });
+    if (url === "/api/admin/maintenance/customer-forms/v2/activate") {
+      assert.equal(init?.method, "POST");
+      active = "v2";
+      return Response.json({ data: { version: active } });
+    }
+    assert.equal(url, "/api/admin/maintenance/customer-forms");
+    return Response.json({ data: ["v1", "v2"].map((version) => ({
+      version, active: version === active, available: true, url: `https://runtime.example.test/customer-form/${version}/`,
+    })) });
+  });
+  const view = await mount(React.createElement(AdminNotifications, null, React.createElement(MaintenancePage)));
+  context.after(() => view.cleanup());
+  await view.flush();
+  const tab = [...view.container.querySelectorAll('[role="tab"]')].find((item) => item.textContent === "Kundenformular");
+  assert.ok(tab);
+  await view.click(tab);
+  await view.flush();
+  const rows = [...view.container.querySelectorAll("tbody tr")];
+  assert.equal(rows.length, 2);
+  assert.ok(rows[0]?.textContent?.includes("Aktiv"));
+  const activate = rows[1]?.querySelector("button");
+  assert.ok(activate);
+  await view.click(activate);
+  await view.flush();
+  const updatedRows = [...view.container.querySelectorAll("tbody tr")];
+  assert.ok(updatedRows[1]?.textContent?.includes("Aktiv"));
+  assert.ok(updatedRows[0]?.querySelector("button"));
+});
+
+test("customer form tab reports unavailable versions while allowing recovery", async (context) => {
+  context.mock.method(globalThis, "fetch", async (url: string) => {
+    if (url === "/api/admin/maintenance") return Response.json({ data: info });
+    return Response.json({ data: [
+      { version: "v1", active: false, available: true, url: "https://runtime.example.test/customer-form/v1/" },
+      { version: "v2", active: true, available: false, url: "https://runtime.example.test/customer-form/v2/" },
+    ] });
+  });
+  const view = await mount(React.createElement(AdminNotifications, null, React.createElement(MaintenancePage)));
+  context.after(() => view.cleanup());
+  await view.flush();
+  const tab = [...view.container.querySelectorAll('[role="tab"]')].find((item) => item.textContent === "Kundenformular");
+  assert.ok(tab);
+  await view.click(tab);
+  await view.flush();
+  const rows = [...view.container.querySelectorAll("tbody tr")];
+  assert.ok(rows[0]?.querySelector("button"));
+  assert.ok(rows[1]?.textContent?.includes("Aktiv – nicht verfügbar"));
+  assert.equal(rows[1]?.querySelector("a"), null);
+});
+
 test("Maintenance navigation is visible only to admins and opens the standalone route", async (context) => {
   const navigated: string[] = [];
   const route = resolveAdminRoute("/maintenance");

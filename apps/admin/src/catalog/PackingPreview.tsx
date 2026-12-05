@@ -1,8 +1,8 @@
 import ShoppingCartCheckoutOutlined from "@mui/icons-material/ShoppingCartCheckoutOutlined";
 import { TextField, ThemeProvider } from "@mui/material";
 import type { ReactNode } from "react";
-import { PackingCard } from "../../../customer-form/src/PackingCard.js";
-import { theme } from "../../../customer-form/src/theme.js";
+import { PackingCard } from "../../../customer-form/v1/src/PackingCard.js";
+import { theme } from "../../../customer-form/v1/src/theme.js";
 
 export function PackingPreview({
   name,

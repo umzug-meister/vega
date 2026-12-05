@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createElement, act } from "react";
 import test from "node:test";
-import { mount } from "../../admin/test/dom-test-helpers.js";
+import { mount } from "../../../admin/test/dom-test-helpers.js";
 import { App } from "../src/App.js";
 
 test("invalid fields show an error toast, focus and scroll again on repeated validation", async (context) => {
