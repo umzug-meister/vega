@@ -61,6 +61,9 @@ zusätzlich dessen `AGENTS.md` lesen.
   `margin="dense"` und `size="small"` über das Admin-Theme. Für neue oder
   überarbeitete Formulare diese Voreinstellung beibehalten und keine einzelnen
   Felder auf `normal`/`medium` zurücksetzen.
+- Kundenformularversionen liegen getrennt unter `apps/customer-form/vN`. Ist
+  bei einer Änderung nicht klar, welche Version betroffen ist, vor der
+  Umsetzung den Nutzer fragen. Andere Versionen nicht ungefragt ändern.
 - Authentifizierung nutzt Better Auth mit TOTP (Pflicht für Admins, optional
   für Kundenberater) und den in den
   Dokumenten festgelegten Rollen. Datenbank ist frisches Hostinger-MySQL mit

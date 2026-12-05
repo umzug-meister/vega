@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createElement, useState } from "react";
 import test from "node:test";
-import { mount } from "../../admin/test/dom-test-helpers.js";
+import { mount } from "../../../admin/test/dom-test-helpers.js";
 import { Packaging } from "../src/FinalSteps.js";
 import { initialDraft, type FormResources } from "../src/form-model.js";
 import { PackingCard } from "../src/PackingCard.js";

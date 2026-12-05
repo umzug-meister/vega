@@ -303,6 +303,7 @@ model InvoiceNumberSequence {
 
 model AppSettings {
   id               Int      @id
+  activeCustomerFormVersion String @default("v1") @db.VarChar(32)
   revision         Int      @default(0)
   boxCbm           Decimal? @db.Decimal(10, 4)
   kleiderboxCbm    Decimal? @db.Decimal(10, 4)

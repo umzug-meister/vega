@@ -408,7 +408,11 @@ Alle Rechte werden im Backend geprüft. `Admin` hat alle Rechte; `Kundenberater`
 
 - Die WordPress-Seite behält einen Script-Mountpoint/Loader; kein iframe.
 - Der Loader auf Vega stellt absolute CSS-/JS-/API-Pfade zur Verfügung.
-- Der Formular-Build wird aus `apps/customer-form` erzeugt und vom Node-App-Deployment ausgeliefert.
+- Jede Formularversion liegt als eigenständige App unter `apps/customer-form/vN`.
+  Das Deployment baut alle Versionen. Administratoren wählen unter Wartung
+  genau eine aktive Version; der unveränderte Loader liest die Auswahl bei
+  jedem Aufruf aus der Datenbank. Direkte Versionslinks bleiben öffentlich.
+  Builds werden bei Änderungen ersetzt; alte Assets werden nicht archiviert.
 - Der eingebettete Möbel-/Volumenrechner ist seit der ausdrücklichen Freigabe
   vom 2026-10-09 Teil des langen Formulars, kein eigenständiger neuer Flow.
 - Formularoptionen stammen aus einer expliziten Safe-Projektion, nicht aus

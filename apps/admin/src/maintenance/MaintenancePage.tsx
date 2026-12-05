@@ -7,6 +7,7 @@ import { AdminCard } from "../components/AdminCard.js";
 import { AdminAlert, useAdminNotification } from "../components/AdminNotifications.js";
 import { SectionTabs } from "../components/SectionTabs.js";
 import { UncertainMailTab } from "./UncertainMailTab.js";
+import { CustomerFormsTab } from "./CustomerFormsTab.js";
 
 export function MaintenancePage() {
   const [info, setInfo] = useState<SetupInfoDto | null>(null);
@@ -14,7 +15,7 @@ export function MaintenancePage() {
   const [loading, setLoading] = useState(true);
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState<SetupSmokeTestDto | null>(null);
-  const [tab, setTab] = useState<"setup" | "mail">("setup");
+  const [tab, setTab] = useState<"setup" | "mail" | "customer-forms">("setup");
   const request = useRef<AbortController | null>(null);
   const notify = useAdminNotification();
 
@@ -69,9 +70,10 @@ export function MaintenancePage() {
       <SectionTabs
         label="Wartung"
         value={tab}
-        onChange={(value) => setTab(value as "setup" | "mail")}
+        onChange={(value) => setTab(value as "setup" | "mail" | "customer-forms")}
         tabs={[
           { label: "Einrichtung", value: "setup" },
+          { label: "Kundenformular", value: "customer-forms", id: "maintenance-customer-forms-tab", ariaControls: "maintenance-customer-forms-panel" },
           {
             label: "Versandstatus",
             value: "mail",
@@ -80,6 +82,11 @@ export function MaintenancePage() {
           },
         ]}
       />
+      {tab === "customer-forms" && (
+        <Box id="maintenance-customer-forms-panel" role="tabpanel" aria-labelledby="maintenance-customer-forms-tab">
+          <CustomerFormsTab />
+        </Box>
+      )}
       {tab === "mail" && (
         <Box id="maintenance-mail-panel" role="tabpanel" aria-labelledby="maintenance-mail-tab">
           <UncertainMailTab />

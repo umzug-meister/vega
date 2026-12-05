@@ -335,6 +335,21 @@ Nach dem Produktionsbuild `<APP_BASE_URL>/customer-form/loader.js` in WordPress
 einbinden (kein iframe). Den WordPress-Origin in `CORS_ALLOWED_ORIGINS` aufnehmen
 und Styles/CSP dort prüfen.
 
+Formularversionen liegen unter `apps/customer-form/v1`, `v2` usw.; der Build
+erstellt alle vorhandenen Versionen. Unter **Verwaltung → Wartung →
+Kundenformular** aktiviert ein Admin genau eine Version; der Loader liest die
+Auswahl ohne Cache bei jedem Aufruf. Öffentliche Direktlinks zeigen die
+jeweilige Version unabhängig von der Auswahl. Neue Versionen werden nur auf
+Anweisung mit dem lokalen Skill `create-customer-form-version` aus einer
+benannten Version kopiert. Datenbankmigrationen vor dem Start ausrollen.
+Aktualisierungen ersetzen den Build der jeweiligen Version; alte Asset-Dateien
+werden nicht archiviert, und alte Asset-URLs werden nicht umgeleitet. Bereits
+zwischengespeicherte alte Einbindungen erfordern eine separate Lösung.
+Fehlende oder beschädigte Builds erscheinen in der Tabelle als nicht verfügbar;
+eine intakte Version kann weiterhin aktiviert werden. Verwaiste
+Versionsverzeichnisse ohne `package.json` werden beim Build mit Warnung
+übersprungen.
+
 ### Installierbare Admin-App
 
 Die Admin-App bietet ein Manifest und einen Service Worker. Installation,
