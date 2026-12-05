@@ -120,7 +120,7 @@ export function AdminToolbar({
         ml: { md: `${sidebarWidth}px` },
       }}
     >
-      <Toolbar sx={{ minHeight: HEADER_HEIGHT, px: { xs: 1.5, sm: 2.5 } }}>
+      <Toolbar sx={{ height: HEADER_HEIGHT, minHeight: { xs: HEADER_HEIGHT, sm: HEADER_HEIGHT }, px: { xs: 1.5, sm: 2.5 } }}>
         <IconButton
           color="inherit"
           onClick={onOpenDrawer}

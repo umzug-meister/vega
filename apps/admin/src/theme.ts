@@ -1,4 +1,5 @@
 import { createTheme } from "@mui/material/styles";
+import { HEADER_HEIGHT } from "./components/layout.js";
 
 const palette = {
   ink: "#20242C",
@@ -175,6 +176,21 @@ export const adminTheme = createTheme({
           border: 0,
           borderBottom: "1px solid var(--mui-palette-divider)",
           boxShadow: "none",
+        },
+      },
+    },
+    MuiToolbar: {
+      styleOverrides: {
+        root: {
+          minHeight: HEADER_HEIGHT,
+          "@media (min-width: 0px)": {
+            "@media (orientation: landscape)": {
+              minHeight: HEADER_HEIGHT,
+            },
+          },
+          "@media (min-width: 600px)": {
+            minHeight: HEADER_HEIGHT,
+          },
         },
       },
     },

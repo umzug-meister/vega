@@ -195,20 +195,30 @@ function mockUncertainMailDatabase(context: TestContext) {
     Reflect.set(events, "create", originalCreateEvent);
     Reflect.set(prisma, "$transaction", originalTransaction);
   });
-  Reflect.set(target, "findMany", async () => [{
-    id: "outbox-1", kind: "OFFER", status: "UNKNOWN", attempts: 2,
-    lastErrorCode: "MAIL_TIMEOUT", lockedAt: null,
-    createdAt: new Date("2026-10-17T12:00:00Z"),
-    order: { orderNumber: 4711 },
-    recipients: ["hidden@example.test"], subject: "hidden", actorName: "Hidden Actor",
-  }, {
-    id: "outbox-rejected", kind: "OFFER", status: "REJECTED", attempts: 1,
-    lastErrorCode: "ERR_VALIDATION_FAILED", lockedAt: null,
-    createdAt: new Date("2026-10-17T12:05:00Z"),
-    order: { orderNumber: 4712 },
-    recipients: { to: ["rejected@example.test"], cc: ["cc@example.test"] },
-    subject: "Rejected subject", actorName: "Operator X",
-  }]);
+  Reflect.set(target, "findMany", async ({ where }: { where?: { status?: unknown } }) => {
+    const all = [{
+      id: "outbox-1", kind: "OFFER", status: "UNKNOWN", attempts: 2,
+      lastErrorCode: "MAIL_TIMEOUT", lockedAt: null,
+      createdAt: new Date("2026-10-17T12:00:00Z"),
+      order: { orderNumber: 4711 },
+      recipients: ["hidden@example.test"], subject: "hidden", actorName: "Hidden Actor",
+    }, {
+      id: "outbox-rejected", kind: "OFFER", status: "REJECTED", attempts: 1,
+      lastErrorCode: "ERR_VALIDATION_FAILED", lockedAt: null,
+      createdAt: new Date("2026-10-17T12:05:00Z"),
+      order: { orderNumber: 4712 },
+      recipients: { to: ["rejected@example.test"], cc: ["cc@example.test"] },
+      subject: "Rejected subject", actorName: "Operator X",
+    }];
+    if (where?.status === "REJECTED") {
+      return all.filter((row) => row.status === "REJECTED");
+    }
+    if (typeof where?.status === "object" && where.status !== null && "in" in where.status) {
+      const allowed = (where.status as { in: string[] }).in;
+      return all.filter((row) => allowed.includes(row.status));
+    }
+    return all;
+  });
   Reflect.set(target, "count", async ({ where }: { where?: { status?: string } }) => where?.status === "REJECTED" || where?.status === "UNKNOWN" ? 1 : 0);
   Reflect.set(target, "updateMany", async () => ({ count: 1 }));
   Reflect.set(target, "findUnique", async () => ({

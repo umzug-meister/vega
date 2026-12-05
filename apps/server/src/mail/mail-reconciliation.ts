@@ -148,22 +148,29 @@ function safeRecipients(value: Prisma.JsonValue): { to: string[]; cc: string[] }
 export async function listUncertainMail(limit = 100): Promise<UncertainMailListDto> {
   await recoverStaleMailClaims();
   const take = Math.min(Math.max(Math.floor(limit) || 100, 1), 200);
-  const [rows, unknownCount, sendingCount, rejectedCount] = await Promise.all([
+  const select = {
+    id: true,
+    kind: true,
+    status: true,
+    attempts: true,
+    lastErrorCode: true,
+    lockedAt: true,
+    createdAt: true,
+    recipients: true,
+    subject: true,
+    actorName: true,
+    order: { select: { orderNumber: true } },
+  } as const;
+  const [pendingRows, rejectedRows, unknownCount, sendingCount, rejectedCount] = await Promise.all([
     prisma.emailOutbox.findMany({
-      where: { status: { in: ["UNKNOWN", "SENDING", "REJECTED"] } },
-      select: {
-        id: true,
-        kind: true,
-        status: true,
-        attempts: true,
-        lastErrorCode: true,
-        lockedAt: true,
-        createdAt: true,
-        recipients: true,
-        subject: true,
-        actorName: true,
-        order: { select: { orderNumber: true } },
-      },
+      where: { status: { in: ["UNKNOWN", "SENDING"] } },
+      select,
+      orderBy: { createdAt: "asc" },
+      take,
+    }),
+    prisma.emailOutbox.findMany({
+      where: { status: "REJECTED" },
+      select,
       orderBy: { createdAt: "asc" },
       take,
     }),
@@ -171,6 +178,7 @@ export async function listUncertainMail(limit = 100): Promise<UncertainMailListD
     prisma.emailOutbox.count({ where: { status: "SENDING" } }),
     prisma.emailOutbox.count({ where: { status: "REJECTED" } }),
   ]);
+  const rows = [...pendingRows, ...rejectedRows];
   return {
     items: rows.map((row) => {
       const rejected = row.status === "REJECTED";
