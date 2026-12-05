@@ -364,6 +364,8 @@ model EmailOutbox {
   events          EmailEvent[]
 
   @@index([status, nextAttemptAt])
+  @@index([status, sentAt])
+  @@index([status, updatedAt])
   @@index([orderId])
   @@index([optionOrderId])
   @@index([reminderEventId])
@@ -371,9 +373,10 @@ model EmailOutbox {
 }
 
 model EmailEvent {
-  id        String      @id
-  outboxId  String
-  outbox    EmailOutbox @relation(fields: [outboxId], references: [id], onDelete: Cascade)
+  id        String       @id
+  /// Outbox rows are transient; the history event survives their deletion.
+  outboxId  String?
+  outbox    EmailOutbox? @relation(fields: [outboxId], references: [id], onDelete: SetNull)
   orderId   String?
   order     Order?      @relation(fields: [orderId], references: [id], onDelete: Cascade)
   kind      String      @db.VarChar(32)

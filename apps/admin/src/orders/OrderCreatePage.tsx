@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Stack } from "@mui/material";
+import { Box, Stack } from "@mui/material";
 import type {
   AdminOrderDetail,
   CreateOrderInput,
@@ -11,6 +11,7 @@ import type {
 import { AdminAlert as Alert } from "../components/AdminNotifications.js";
 import { useAdminNotification } from "../components/AdminNotifications.js";
 import { SectionTabs } from "../components/SectionTabs.js";
+import { STICKY_BELOW_HEADER } from "../components/layout.js";
 import { AddressesTab } from "./AddressesTab.js";
 import { BasisTab } from "./BasisTab.js";
 import {
@@ -616,25 +617,30 @@ export function OrderCreatePage({
           {error}
         </Alert>
       )}
-      {orderNumber !== undefined && (
-        <OrderFamilyLinks
-          orderNumber={orderNumber}
-          dirty={dirty}
-          navigate={navigate}
-        />
-      )}
-      <SectionTabs
-        label="Auftragsschritte"
-        value={activeTab}
-        onChange={(next) => setActiveTab(Number(next))}
-        sticky
-        tabs={tabNames.map((label, index) => ({
-          label,
-          value: index,
-          id: `order-tab-${index}`,
-          ariaControls: `order-tabpanel-${index}`,
-        }))}
-      />
+      <Box
+        sx={STICKY_BELOW_HEADER}
+      >
+        <Stack spacing={2}>
+          {orderNumber !== undefined && (
+            <OrderFamilyLinks
+              orderNumber={orderNumber}
+              dirty={dirty}
+              navigate={navigate}
+            />
+          )}
+          <SectionTabs
+            label="Auftragsschritte"
+            value={activeTab}
+            onChange={(next) => setActiveTab(Number(next))}
+            tabs={tabNames.map((label, index) => ({
+              label,
+              value: index,
+              id: `order-tab-${index}`,
+              ariaControls: `order-tabpanel-${index}`,
+            }))}
+          />
+        </Stack>
+      </Box>
       <fieldset
         disabled={busy || loading}
         style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}

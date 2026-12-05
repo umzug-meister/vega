@@ -9,6 +9,7 @@ import {
   Radio,
   RadioGroup,
   Stack,
+  Switch,
   TextField,
   Tooltip,
   Typography,
@@ -25,6 +26,10 @@ import {
 } from "../password-policy.js";
 import type { StaffUser } from "../types.js";
 import { PasswordField } from "../auth/PasswordField.js";
+import {
+  setWorldClocksEnabled,
+  useWorldClocksEnabled,
+} from "../world-clocks-preference.js";
 
 export function ProfileSubmitButton({
   label,
@@ -122,6 +127,7 @@ function isSignatureColor(value: unknown): value is SignatureColor {
 
 export function AppearanceSection() {
   const { mode, setMode } = useColorScheme();
+  const worldClocksEnabled = useWorldClocksEnabled();
   return (
     <AdminCard
       component="section"
@@ -155,6 +161,38 @@ export function AppearanceSection() {
           „System“ folgt automatisch der Darstellung Ihres Betriebssystems. Die
           Auswahl wird nur in diesem Browser gespeichert.
         </Typography>
+        <Box>
+          <Typography
+            component="h3"
+            variant="subtitle2"
+            id="world-clocks-heading"
+            sx={{ mb: 0.5 }}
+          >
+            Weltuhren
+          </Typography>
+          <FormControlLabel
+            control={
+              <Switch
+                checked={worldClocksEnabled}
+                onChange={(event) =>
+                  setWorldClocksEnabled(event.target.checked)
+                }
+                slotProps={{
+                  input: { "aria-describedby": "world-clocks-description" },
+                }}
+              />
+            }
+            label="Weltuhren in der Seitenleiste anzeigen"
+          />
+          <Typography
+            id="world-clocks-description"
+            variant="body2"
+            color="text.secondary"
+          >
+            Blendet die Ortszeiten unterhalb der Navigation ein oder aus. Die
+            Auswahl wird nur in diesem Browser gespeichert.
+          </Typography>
+        </Box>
       </Stack>
     </AdminCard>
   );

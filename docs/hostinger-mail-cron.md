@@ -21,6 +21,15 @@ Es gibt keinen öffentlichen Wartungsendpunkt und keinen zweiten Mail-Service.
   Abhängige Finanzdatensätze werden vor Rechnungen und Orders bearbeitet;
   Rechnungs-Snapshots bleiben beim Order-Purge erhalten und GCS-Bilder werden
   nicht aktiv gelöscht.
+- Ebenfalls entfernt der Lauf terminale Outbox-Zeilen: `SENT` 24 Stunden nach
+  `sentAt`, `NOT_QUEUED`/`RESOLVED` 24 Stunden nach der letzten Änderung und
+  `REJECTED` 30 Tage nach der letzten Änderung. `PENDING`, `FAILED`, `SENDING`
+  und `UNKNOWN` bleiben stehen. Beim Löschen wird `EmailEvent.outboxId` auf
+  `NULL` gesetzt; der Verlaufseintrag bleibt erhalten. Verlaufseinträge ohne
+  Auftragsbezug werden nach 24 Stunden ebenfalls entfernt, da sie in keiner
+  Auftragshistorie erscheinen. Bei `REJECTED` werden
+  Mailtext und Anhänge bereits bei der Ablehnung geleert, Betreff, Empfänger
+  und Akteur bleiben für die Diagnose bis zur Löschung sichtbar.
 - Erfolg (`204`, ohne Body) → `SENT` + genau ein `EmailEvent`, atomar mit
   ggf. Mahnungs-`sentAt` und Optionsangebots-Journal.
 - Sicher nicht gesendet und wiederholbar (z. B. fehlgeschlagener
@@ -35,7 +44,7 @@ Es gibt keinen öffentlichen Wartungsendpunkt und keinen zweiten Mail-Service.
 - Verwaiste `SENDING`-Claims werden nach 90 Sekunden (30 Sekunden
   Provider-Timeout plus 60 Sekunden Reserve) atomar auf `UNKNOWN` gesetzt.
   Der Claim bleibt damit auch nach Prozessabbruch sicher gesperrt.
-- Geloggt werden nur Zähler (`sent`, `failed`, `unknown`, `limit`), niemals Empfänger,
+- Geloggt werden nur Zähler (`sent`, `failed`, `unknown`, `purged`, `limit`), niemals Empfänger,
   Inhalte, Token oder Providerantworten.
 - `failed` zählt fehlgeschlagene Versuche dieses Laufs, einschließlich
   neuer unklarer Ergebnisse. `unknown` zählt alle aktuell ungeklärten
@@ -61,6 +70,31 @@ verspäteter Originalrequest nach dem Statuscheck doch noch versendet wird.
 Erst nach `NOT_QUEUED`, sicherer Ablehnung oder abgeschlossenem Versand darf
 ausdrücklich ein neuer Entwurf mit neuer Kennung gestartet werden.
 `SENDING`, `RETRY_SCHEDULED` und `UNKNOWN` erlauben keinen neuen Versand.
+
+### Versandstatus im Admin-UI
+
+Unter **Verwaltung → Wartung → „Versandstatus“** listet die Admin-App
+`UNKNOWN`-, `SENDING`- und `REJECTED`-Einträge mit Metadaten (Art, Versuche,
+Fehlercode, Zeitpunkt, Auftragsnummer). Mailinhalte (`contentHtml`) werden
+niemals ausgegeben. Bei `REJECTED` werden zusätzlich Betreff, Empfänger
+(To/CC) und Akteur angezeigt, damit die abgelehnte Nachricht eindeutig
+identifiziert werden kann; `UNKNOWN` und `SENDING` bleiben ohne Empfänger,
+Betreff oder Inhalte.
+
+Für `UNKNOWN` gibt es pro Zeile einen **Versendet**-Button. Er sendet nichts,
+sondern markiert die E-Mail nach eigener Prüfung durch den Betreiber als
+`SENT` und legt den Versand sowie einen atomaren
+`MAIL_RECONCILIATION`/`RESOLVED`-Nachweis mit Akteur und Zeitpunkt an. Damit
+entfällt der Blocker, ohne einen Doppelversand auszulösen. `SENDING` und
+`REJECTED` sind nicht über diesen Button auflösbar; für `REJECTED` ist ein
+neuer Entwurf mit neuer Idempotenzkennung nötig.
+
+Löschen ist bewusst nicht manuell möglich. Die automatische Aufbewahrung
+entfernt terminale Outbox-Zeilen nach den genannten Fristen; erfolgreiche
+Versandnachweise bleiben als `EmailEvent` erhalten. Die API ist Admin-only, Origin-geprüft, rate-limitiert und gibt niemals
+Mailinhalte aus. Der strengere, evidenzbasierte Abgleich mit Sent-Ordner-UID
+oder Anbieterbestätigung bleibt dem CLI vorbehalten und ist bei rechtlichen
+oder abrechnungsrelevanten Fällen zu bevorzugen.
 
 ## Ausführung im App-Prozess
 
@@ -89,13 +123,15 @@ Konfiguration, beansprucht keinen Slot und ist nicht zusätzlich im Hosting zu p
 
 1. Im App-Log die JSON-Zeilen prüfen: `cron-scheduler-started`, je Lauf
    `cron-start` und `cron-result` mit `ok`, `durationMs`, den Purge-Zählern in
-   `archive` und `sent`, `failed`, `unknown` und `limit` in `mail`. Bei Fehlern
-   erscheint zusätzlich `archive-maintenance-failed` bzw.
+   `archive` sowie `sent`, `failed`, `unknown`, `purged` und `limit` in `mail`.
+   Bei Fehlern erscheint zusätzlich `archive-maintenance-failed` bzw.
    `mail-maintenance-failed`.
    Einträge desselben Laufs haben dieselbe `runId` und `component: "cron"`.
    Das Format steht in [Betrieb und Konfiguration](./operations.md#fehlerlogs-und-diagnose).
 2. In der Datenbank prüfen, dass fällige `EmailOutbox`-Einträge auf `SENT`
-   wechseln und genau ein `EmailEvent` je Eintrag entsteht.
+   wechseln und genau ein `EmailEvent` je Eintrag entsteht. Nach Ablauf der
+   Aufbewahrung muss die Outbox-Zeile fehlen, der `EmailEvent`-Eintrag aber
+   weiterhin mit `outboxId = NULL` vorhanden sein.
 3. App-Protokoll auf regelmäßige `cron-result`-Ereignisse prüfen. `ok: false`
    bzw. ein `<phase>-failed`-Ereignis signalisiert einen Fehler in mindestens
    einem Teil-Lauf; der Webserver bleibt dabei aktiv.

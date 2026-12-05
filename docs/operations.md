@@ -16,9 +16,11 @@ Stand muss der Betreiber anhand konkreter Ergebnisse beurteilen.
   Buchhaltung/Steuerberatung bestätigt sein; ein Dialog oder Runtime-Wert ist
   kein Nachweis (Details und Rechtsquellen: `adr/0005-rechnungen-und-gesetzliche-aufbewahrung.md`).
 - **Scheduler und Wiederherstellung:** App-internen Scheduler für Order-Purge
-  nach 60 Tagen, Finanz-Purge nach 30 Tagen und Mail-Retries mit fälligen
-  Testdatensätzen prüfen; Backups und Restore praktisch nachweisen. Vorgehen
-  und Umgang mit unklarem Versand stehen in `hostinger-mail-cron.md`.
+  nach 60 Tagen, Finanz-Purge nach 30 Tagen, Mail-Retries und die
+  Outbox-Aufbewahrung (24 Stunden nach Versand/Abbruch, 30 Tage für
+  abgelehnte Mails) mit fälligen Testdatensätzen prüfen; Backups und Restore
+  praktisch nachweisen. Vorgehen und Umgang mit unklarem Versand stehen in
+  `hostinger-mail-cron.md`.
 - **Provider und Einbettung:** Mailversand einschließlich Reset, Anhängen,
   Ablehnung und unklarem Ergebnis, WordPress-Loader/CORS/CSP, Formular und
   Upload sowie Google Places/Routes mit echten Testzugängen prüfen. Schlüssel
@@ -65,7 +67,7 @@ mit `timestamp` (UTC/ISO 8601), `level` (`info`, `warning`, `error`),
 `msg` ist optional; zum Filtern `component` und `event` verwenden.
 
 ```json
-{"level":"info","time":1796328000000,"timestamp":"2026-12-03T20:00:00.000Z","service":"vega","component":"cron","event":"cron-result","runId":"<uuid>","ok":true,"durationMs":28,"archive":{"orders":0,"invoices":0,"creditNotes":0,"reminderEvents":0},"mail":{"sent":0,"failed":0,"unknown":0,"limit":25}}
+{"level":"info","time":1796328000000,"timestamp":"2026-12-03T20:00:00.000Z","service":"vega","component":"cron","event":"cron-result","runId":"<uuid>","ok":true,"durationMs":28,"archive":{"orders":0,"invoices":0,"creditNotes":0,"reminderEvents":0},"mail":{"sent":0,"failed":0,"unknown":0,"purged":0,"limit":25}}
 ```
 
 Server, HTTP und Cron schreiben über `console.log` (stdout) in das normale

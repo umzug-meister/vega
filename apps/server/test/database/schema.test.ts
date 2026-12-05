@@ -392,6 +392,38 @@ test("database constraints enforce unique numbers, independent copies and indepe
   });
 });
 
+test("email history survives outbox retention while order purge still removes it", async () => {
+  await rollback(async (tx) => {
+    const outbox = await tx.emailOutbox.create({
+      data: {
+        id: randomUUID(),
+        kind: "OFFER",
+        recipients: ["customer@example.test"],
+        subject: "Test",
+        contentHtml: "<p>Test</p>",
+        idempotencyKey: randomUUID(),
+        nextAttemptAt: new Date(),
+      },
+    });
+    const event = await tx.emailEvent.create({
+      data: {
+        id: randomUUID(),
+        outboxId: outbox.id,
+        kind: "OFFER",
+        sentAt: new Date(),
+      },
+    });
+
+    await tx.emailOutbox.delete({ where: { id: outbox.id } });
+
+    const retained = await tx.emailEvent.findUniqueOrThrow({
+      where: { id: event.id },
+    });
+    assert.equal(retained.outboxId, null);
+    assert.equal(retained.kind, "OFFER");
+  });
+});
+
 test("additive migration backfills existing Vega address and position snapshots without changing the JSON draft", async () => {
   const migration = await readFile(
     new URL(

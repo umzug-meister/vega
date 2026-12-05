@@ -348,7 +348,7 @@ Cron-Umgebungsvariablen oder Zugangsdaten sind nicht einzurichten.
 
 Jeder Lauf schreibt zwei JSON-Zeilen in das normale App-Log: `cron-start` und
 `cron-result` mit `ok`, `durationMs`, den Purge-Zählern in `archive` sowie
-`sent`, `failed`, `unknown` und `limit` in `mail`. Fehlgeschlagene Phasen
+`sent`, `failed`, `unknown`, `purged` und `limit` in `mail`. Fehlgeschlagene Phasen
 ergänzen `archive-maintenance-failed` bzw. `mail-maintenance-failed`. Fehler werden ohne Stack-Traces,
 Providerantworten oder Mailinhalte protokolliert. `unknown > 0` erfordert
 Betreiberprüfung; solche Einträge werden nicht automatisch erneut versandt.
