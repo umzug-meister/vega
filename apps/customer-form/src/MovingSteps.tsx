@@ -407,7 +407,7 @@ export function MovingStep({
               hier mit.
             </Info>
           )}
-          <Heading>gewünschte Bohrarbieten</Heading>
+          <Heading>gewünschte Bohrarbeiten</Heading>
           <Column>
             <Grid container spacing={2} sx={{ alignItems: "center" }}>
               {resources.services.map((service) => (
