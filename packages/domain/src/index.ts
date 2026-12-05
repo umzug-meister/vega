@@ -14,6 +14,11 @@ export type {
   SetupCheckDto,
   SetupSmokeTestDto,
 } from "./setup.js";
+export type {
+  UncertainMailDto,
+  UncertainMailListDto,
+  MailReconciliationResultDto,
+} from "./mail-admin.js";
 export { calculateOrderPricing, OrderPricingError } from "./order-pricing.js";
 export type {
   CalculateOrderPricingInput,

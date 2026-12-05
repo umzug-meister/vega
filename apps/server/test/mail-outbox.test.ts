@@ -6,7 +6,7 @@ import { prisma } from "../src/prisma.js";
 import { MailDeliveryError } from "../src/mail/hostinger-mail-client.js";
 import { deliverDueOutboxMail, deliverOutboxMail, MAIL_SENDING_STALE_MS, queueMail } from "../src/mail/mail-outbox-service.js";
 import { MailService } from "../src/mail/mail-service.js";
-import { reconcileOutboxMail } from "../src/mail/mail-reconciliation.js";
+import { confirmUncertainMailSent, listUncertainMail, reconcileOutboxMail } from "../src/mail/mail-reconciliation.js";
 import { checkStaffEmailStatus, respondWithSendResult, sendStaffEmail } from "../src/mail/staff-email-service.js";
 import { createAdminOrderRouter } from "../src/orders/admin-order-routes.js";
 import { createInvoiceRouter } from "../src/invoices/invoice-routes.js";
@@ -252,6 +252,38 @@ test("queue retries of the same key reuse one persisted message", async (context
   assert.equal(f.rows()[0]!.subject, "Original");
 });
 
+test("uncertain mail listing refreshes stale claims and projects only safe metadata", async (context) => {
+  const f = fixture(context);
+  f.add({ status: "UNKNOWN", attempts: 2, lastErrorCode: "MAIL_TIMEOUT", order: { orderNumber: 4711 } });
+  f.add({ status: "UNKNOWN", lastErrorCode: null });
+  f.add({ status: "SENDING", lockedAt: new Date() });
+  f.add({ status: "SENDING", lockedAt: new Date(Date.now() - MAIL_SENDING_STALE_MS - 1) });
+  f.add({ status: "REJECTED", lastErrorCode: "ERR_VALIDATION_FAILED", order: { orderNumber: 4712 }, subject: "Rejected subject", recipients: { to: ["rejected@example.test"], cc: [] }, actorName: "Operator" });
+  const result = await listUncertainMail();
+  assert.equal(result.unknownCount, 3);
+  assert.equal(result.sendingCount, 1);
+  assert.equal(result.rejectedCount, 1);
+  assert.deepEqual(result.items.map((item) => item.status), ["UNKNOWN", "UNKNOWN", "SENDING", "UNKNOWN", "REJECTED"]);
+  assert.equal(result.items[0]!.orderNumber, 4711);
+  assert.equal(result.items[0]!.attempts, 2);
+  assert.equal(result.items[0]!.lastErrorCode, "MAIL_TIMEOUT");
+  assert.equal(result.items[3]!.lastErrorCode, "MAIL_STALE_SENDING");
+  assert.equal(result.items[4]!.orderNumber, 4712);
+  assert.equal(result.items[4]!.lastErrorCode, "ERR_VALIDATION_FAILED");
+  assert.equal(result.items[4]!.subject, "Rejected subject");
+  assert.deepEqual(result.items[4]!.recipients, { to: ["rejected@example.test"], cc: [] });
+  assert.equal(result.items[4]!.actorName, "Operator");
+  for (const item of result.items.slice(0, 4)) {
+    assert.equal(item.recipients, null);
+    assert.equal(item.subject, null);
+    assert.equal(item.actorName, null);
+  }
+  const serialized = JSON.stringify(result);
+  for (const content of ["customer@example.test", "<p>Test</p>", "Test"]) {
+    assert.equal(serialized.includes(content), false, content);
+  }
+});
+
 test("operator reconciliation requires UNKNOWN and explicit evidence, journals confirmation atomically", async (context) => {
   const f = fixture(context);
   const row = f.add({ status: "UNKNOWN", reminderEventId: "reminder" });
@@ -271,6 +303,25 @@ test("operator reconciliation requires UNKNOWN and explicit evidence, journals c
     outboxId: row.id, actorName: "Operator", evidenceRef: "INC-42", workersStopped: true,
     resolution: { status: "NOT_SENT", providerConfirmedNotSent: true },
   }), /REQUIRES_UNKNOWN/u);
+});
+
+test("one-click confirmation records SENT with an audit row and never resends", async (context) => {
+  const f = fixture(context);
+  const row = f.add({ status: "UNKNOWN", attempts: 2 });
+  const result = await confirmUncertainMailSent({ outboxId: row.id, actorName: "Operator" });
+  assert.equal(result.status, "SENT");
+  assert.equal(f.rows()[0]!.status, "SENT");
+  assert.equal(f.rows()[0]!.lastErrorCode, "MAIL_MANUAL_CONFIRMED_SENT");
+  assert.equal(f.events().length, 1);
+  const audit = f.rows().find((entry) => entry.id === result.auditId)!;
+  assert.equal(audit.status, "RESOLVED");
+  assert.equal(audit.actorName, "Operator");
+  assert.equal(JSON.parse(audit.contentHtml).manual, true);
+  assert.equal(JSON.parse(audit.contentHtml).resolution, "SENT");
+  await assert.rejects(
+    confirmUncertainMailSent({ outboxId: row.id, actorName: "Operator" }),
+    /REQUIRES_UNKNOWN/u,
+  );
 });
 
 test("only explicit provider-confirmed non-submission releases UNKNOWN for retry, never a missing sent-copy", async (context) => {

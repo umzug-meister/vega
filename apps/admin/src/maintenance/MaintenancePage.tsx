@@ -5,6 +5,8 @@ import type { SetupInfoDto, SetupSmokeTestDto } from "@vega/domain";
 import { apiRequest } from "../api/api-request.js";
 import { AdminCard } from "../components/AdminCard.js";
 import { AdminAlert, useAdminNotification } from "../components/AdminNotifications.js";
+import { SectionTabs } from "../components/SectionTabs.js";
+import { UncertainMailTab } from "./UncertainMailTab.js";
 
 export function MaintenancePage() {
   const [info, setInfo] = useState<SetupInfoDto | null>(null);
@@ -12,6 +14,7 @@ export function MaintenancePage() {
   const [loading, setLoading] = useState(true);
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState<SetupSmokeTestDto | null>(null);
+  const [tab, setTab] = useState<"setup" | "mail">("setup");
   const request = useRef<AbortController | null>(null);
   const notify = useAdminNotification();
 
@@ -63,6 +66,26 @@ export function MaintenancePage() {
 
   return (
     <Stack spacing={3}>
+      <SectionTabs
+        label="Wartung"
+        value={tab}
+        onChange={(value) => setTab(value as "setup" | "mail")}
+        tabs={[
+          { label: "Einrichtung", value: "setup" },
+          {
+            label: "Versandstatus",
+            value: "mail",
+            id: "maintenance-mail-tab",
+            ariaControls: "maintenance-mail-panel",
+          },
+        ]}
+      />
+      {tab === "mail" && (
+        <Box id="maintenance-mail-panel" role="tabpanel" aria-labelledby="maintenance-mail-tab">
+          <UncertainMailTab />
+        </Box>
+      )}
+      {tab === "setup" && <>
       {error && <AdminAlert severity="error">{error}</AdminAlert>}
       {loading && <Box role="status" aria-label="Wartung wird geladen"><CircularProgress size={24} /></Box>}
       {!loading && !info && <Button onClick={() => { const controller = new AbortController(); void load(controller.signal); }}>Erneut laden</Button>}
@@ -133,6 +156,7 @@ export function MaintenancePage() {
             </Table>
           </TableContainer>
         </AdminCard>
+      </>}
       </>}
     </Stack>
   );
