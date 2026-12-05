@@ -1,5 +1,4 @@
-import { TextField } from "@mui/material";
-import { useFieldValidation } from "./components.js";
+import { Field } from "./components.js";
 import { localDate } from "./form-model.js";
 
 export function DateField({ label, value, onChange, min }: {
@@ -8,21 +7,16 @@ export function DateField({ label, value, onChange, min }: {
   onChange: (value: string) => void;
   min?: string;
 }) {
-  const validation = useFieldValidation(label);
   const minDate = min && min > localDate() ? min : localDate();
   return (
-    <TextField
+    <Field
       label={label}
       type="date"
       value={value}
-      onChange={(event) => {
-        onChange(event.target.value);
-        if (validation.error) validation.clear();
-      }}
+      onChange={(event) => onChange(event.target.value)}
       required
       fullWidth
       size="small"
-      error={validation.error}
       slotProps={{
         inputLabel: { shrink: true },
         htmlInput: { min: minDate },

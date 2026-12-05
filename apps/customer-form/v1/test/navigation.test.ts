@@ -4,6 +4,22 @@ import test from "node:test";
 import { mount } from "../../../admin/test/dom-test-helpers.js";
 import { App } from "../src/App.js";
 
+test("date input ignores borders from the embedding page", async (context) => {
+  const { DateField } = await import("../src/DateField.js");
+  const dom = await mount(createElement(DateField, {
+    label: "Umzugstermin",
+    value: "2026-12-05",
+    onChange: () => {},
+  }));
+  context.after(() => dom.cleanup());
+  const hostStyles = dom.window.document.createElement("style");
+  hostStyles.textContent = 'input[type="date"] { border: 2px solid black; }';
+  dom.window.document.head.append(hostStyles);
+  context.after(() => hostStyles.remove());
+  const input = dom.container.querySelector<HTMLInputElement>('input[type="date"]')!;
+  assert.equal(dom.window.getComputedStyle(input).borderStyle, "none");
+});
+
 test("invalid fields show an error toast, focus and scroll again on repeated validation", async (context) => {
   context.mock.method(globalThis, "fetch", async (url: string) =>
     Response.json({
