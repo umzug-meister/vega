@@ -60,6 +60,28 @@ test("renders the legacy-styled invoice layout as a server-side PDF", async () =
   );
 });
 
+test("all accounting PDFs include the current company phone numbers", async (context) => {
+  const capture = inspectPdf(context);
+  const invoice = invoiceFixture();
+  await generateInvoicePdf(invoice);
+  await generateCreditNotePdf(creditFixture(invoice));
+  await generateReminderPdf(
+    reminderFixture("Bitte begleichen Sie den offenen Betrag."),
+    invoice,
+    "2026-10-20",
+  );
+  const contactLines = capture.calls
+    .map((call) => call.value)
+    .filter((value) => value.includes("413 277 31"));
+  assert.equal(contactLines.length, 3);
+  for (const number of [
+    "089 413 277 31",
+    "0163 918 5996",
+    "0176 101 719 90",
+  ])
+    assert.ok(contactLines.every((line) => line.includes(number)), number);
+});
+
 interface TextCall {
   value: string;
   x: number;

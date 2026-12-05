@@ -44,8 +44,9 @@ test("mail service keeps the established branded shell and derives plain text", 
   assert.equal(message.subject, "📦 Umzugsangebot zu Ihrer Anfrage 1042");
   assert.match(message.html, /Logo-147\.svg/);
   assert.match(message.html, /Ihr Umzug Ruck Zuck Team/);
+  assert.match(message.html, /href="tel:\+491639185996">\+49 163 918 5996/u);
   assert.match(message.html, /href="tel:\+4917610171990">\+49 176 101 719 90/u);
-  assert.match(message.html, /href="tel:\+498930642972">\+49 89 306 429 72/u);
+  assert.match(message.html, /href="tel:\+498941327731">\+49 89 413 277 31/u);
   assert.match(message.html, /href="https:\/\/umzugruckzuck\.de\/"/u);
   assert.match(message.text, /Vielen Dank für Ihre Anfrage/);
 });
@@ -79,8 +80,9 @@ test("inbox replies use the simple signed layout and preserve To/Cc threading", 
   assert.ok(message.html.indexOf("Freundliche Grüße") < message.html.indexOf("<blockquote"));
   assert.ok(message.html.indexOf("<p>--</p>") < message.html.indexOf("Freundliche Grüße"));
   assert.match(message.html, /Freundliche Grüße,<br>Alexander Berent<br>Ihr Umzug Ruck Zuck Team/u);
+  assert.match(message.html, /href="tel:\+491639185996">\+49 163 918 5996/u);
   assert.match(message.html, /href="tel:\+4917610171990">\+49 176 101 719 90/u);
-  assert.match(message.html, /href="tel:\+498930642972">\+49 89 306 429 72/u);
+  assert.match(message.html, /href="tel:\+498941327731">\+49 89 413 277 31/u);
   assert.match(message.html, /umzugruckzuck\.de/u);
   assert.doesNotMatch(message.html, /Logo-147\.svg|class="container"/u);
   assert.match(message.text, /Alexander Berent/u);
@@ -105,7 +107,9 @@ test("inbox-originated offers keep the offer body but use the simple signature",
   assert.ok(message.html.indexOf("Freundliche Grüße") < message.html.indexOf("<blockquote"));
   assert.ok(message.html.indexOf("<p>--</p>") < message.html.indexOf("Freundliche Grüße"));
   assert.match(message.text, /--[\s\S]*Freundliche Grüße[\s\S]*Original/u);
+  assert.match(message.html, /tel:\+491639185996/u);
   assert.match(message.html, /tel:\+4917610171990/u);
+  assert.match(message.html, /tel:\+498941327731/u);
   assert.doesNotMatch(message.html, /Logo-147\.svg|class="container"/u);
 });
 
@@ -118,8 +122,9 @@ test("inbox reply without a saved signature uses the team greeting only", () => 
   assert.ok(html.indexOf("<p>--</p>") < html.indexOf("Freundliche Grüße"));
   assert.ok(html.indexOf("Freundliche Grüße") < html.indexOf("<blockquote"));
   assert.match(html, /<blockquote style="margin-left:24px;padding-left:12px;border-left:2px solid #cccccc">Original<\/blockquote>/u);
+  assert.match(html, /href="tel:\+491639185996">\+49 163 918 5996/u);
   assert.match(html, /href="tel:\+4917610171990">\+49 176 101 719 90/u);
-  assert.match(html, /href="tel:\+498930642972">\+49 89 306 429 72/u);
+  assert.match(html, /href="tel:\+498941327731">\+49 89 413 277 31/u);
   assert.doesNotMatch(html, /root_user|undefined|null/u);
 });
 

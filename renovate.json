@@ -3,7 +3,7 @@
   "extends": ["config:recommended"],
   "minimumReleaseAge": "3 days",
   "rebaseWhen": "behind-base-branch",
-  "schedule": ["after 10pm on friday", "before 6am on saturday"],
+  "schedule": ["* 22-23 * * 5", "* 0-5 * * 6"],
   "timezone": "Europe/Berlin",
   "updateNotScheduled": true,
   "platformAutomerge": false,
@@ -16,7 +16,7 @@
     },
     {
       "matchUpdateTypes": ["minor", "patch"],
-      "groupName": "minor and patch updates",
+      "groupName": "all minor and patch updates",
       "automerge": true
     }
   ]

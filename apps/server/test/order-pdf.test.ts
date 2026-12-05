@@ -66,6 +66,9 @@ test("order PDF renders saved customer, positions and amounts with a valid attac
     "1.190,00",
     "119,00",
     "1.309,00",
+    "089 413 277 31",
+    "0163 918 5996",
+    "0176 101 719 90",
     "Nicht im Kundenformular",
     "Ausgeblendete Verpackung",
   ])
