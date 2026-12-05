@@ -1,5 +1,5 @@
 import type { ArchiveMaintenanceResult } from "./maintenance/archive-maintenance.js";
-import type { MailMaintenanceResult } from "./mail/mail-outbox-service.js";
+import type { MailMaintenanceRunResult } from "./mail/mail-maintenance.js";
 import { isSafeDiagnosticCode } from "./error-diagnostics.js";
 
 export type CronLogFields = Record<string, unknown>;
@@ -7,7 +7,7 @@ export type CronLogger = (event: string, fields?: CronLogFields) => void;
 
 export interface CronDependencies {
   archive: () => Promise<ArchiveMaintenanceResult>;
-  mail: () => Promise<MailMaintenanceResult & { limit: number }>;
+  mail: () => Promise<MailMaintenanceRunResult & { limit: number }>;
 }
 
 /** Runs both maintenance phases, logs start, failures and one result line, and reports overall success. */
@@ -18,7 +18,7 @@ export async function runCron(
   const startedAt = Date.now();
   let failed = false;
   let archive: ArchiveMaintenanceResult | null = null;
-  let mail: (MailMaintenanceResult & { limit: number }) | null = null;
+  let mail: (MailMaintenanceRunResult & { limit: number }) | null = null;
 
   log("cron-start", {
     pid: process.pid,

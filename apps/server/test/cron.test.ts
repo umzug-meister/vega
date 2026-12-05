@@ -8,7 +8,7 @@ test("cron logs only start and one overall result on success", async () => {
   const ok = await runCron(
     {
       archive: async () => ({ orders: 2, invoices: 0, creditNotes: 0, reminderEvents: 1 }),
-      mail: async () => ({ sent: 1, failed: 0, unknown: 0, limit: 25 }),
+      mail: async () => ({ sent: 1, failed: 0, unknown: 0, purged: 5, limit: 25 }),
     },
     (event, fields = {}) => logs.push({ event, fields }),
   );
@@ -33,6 +33,7 @@ test("cron logs only start and one overall result on success", async () => {
     sent: 1,
     failed: 0,
     unknown: 0,
+    purged: 5,
     limit: 25,
   });
 });
@@ -48,7 +49,7 @@ test("cron logs safe diagnostics and continues after a failed phase", async () =
       archive: async () => {
         throw error;
       },
-      mail: async () => ({ sent: 0, failed: 0, unknown: 0, limit: 25 }),
+      mail: async () => ({ sent: 0, failed: 0, unknown: 0, purged: 0, limit: 25 }),
     },
     (event, fields = {}) => logs.push({ event, fields }),
   );
@@ -69,7 +70,7 @@ test("cron logs safe diagnostics and continues after a failed phase", async () =
   const result = logs.at(-1);
   assert.equal(result?.event, "cron-result");
   assert.equal(result?.fields.ok, false);
-  assert.deepEqual(result?.fields.mail, { sent: 0, failed: 0, unknown: 0, limit: 25 });
+  assert.deepEqual(result?.fields.mail, { sent: 0, failed: 0, unknown: 0, purged: 0, limit: 25 });
 });
 
 test("scheduled maintenance runs only in the process that claims the slot", async () => {

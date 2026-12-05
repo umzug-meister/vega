@@ -40,7 +40,9 @@ import {
 } from "@mui/material";
 import { useEffect, useState } from "react";
 import type { AdminRoute } from "../routes.js";
+import { HEADER_HEIGHT } from "./layout.js";
 import { WorldClocks } from "./WorldClocks.js";
+import { useWorldClocksEnabled } from "../world-clocks-preference.js";
 
 export const EXPANDED_SIDEBAR_WIDTH = 264;
 export const COLLAPSED_SIDEBAR_WIDTH = 72;
@@ -125,6 +127,7 @@ export function AdminSidebar({
   const [archiveOpen, setArchiveOpen] = useState(
     pathname === "/orders/archived" || pathname === "/invoices/archived",
   );
+  const worldClocksEnabled = useWorldClocksEnabled();
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down("md"));
   const reduceMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
@@ -196,8 +199,8 @@ export function AdminSidebar({
           <Box
             sx={{
               px: sidebarCollapsed ? 1 : 2.5,
-              height: { xs: 58, md: 68 },
-              minHeight: { xs: 58, md: 68 },
+              height: HEADER_HEIGHT,
+              minHeight: HEADER_HEIGHT,
               boxSizing: "border-box",
               display: "flex",
               alignItems: "center",
@@ -476,7 +479,7 @@ export function AdminSidebar({
           </List>
         </Box>
         <Box sx={{ mt: "auto" }}>
-          {!sidebarCollapsed && <WorldClocks />}
+          {!sidebarCollapsed && worldClocksEnabled && <WorldClocks />}
           <Divider />
           <List>
             <ListItemButton

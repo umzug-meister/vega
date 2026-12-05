@@ -71,7 +71,9 @@ dieselben Sperr- und Rollenregeln gelten. In aktiven und archivierten
 Auftragslisten steht eine angegebene Firma vor dem Kundennamen.
 In der ausgeklappten Admin-Seitenleiste stehen analoge Uhren mit aktuellen
 Ortszeiten: München oben, Minsk, Kaliningrad und Warna darunter. Die Anzeige
-nutzt Ortszeitzonen und berücksichtigt Sommer- und Winterzeit automatisch.
+nutzt Ortszeitzonen und berücksichtigt Sommer- und Winterzeit automatisch. Im
+Profil unter „Darstellung“ lässt sich die Anzeige der Weltuhren für den
+jeweiligen Browser ein- und ausschalten; die Auswahl wird nur lokal gespeichert.
 
 Vor dem ersten Angebots-PDF-Download oder dem Öffnen eines Angebots-
 Versanddialogs fragt ein kleines Modal nach dem Dateinamen. Es ist mit dem
@@ -351,6 +353,9 @@ Alle Rechte werden im Backend geprüft. `Admin` hat alle Rechte; `Kundenberater`
   Aktionen umfassen Anlage, Bearbeitung, Kopie, Archivierung, Wiederherstellung
   und Rechnungs-PDF-Export. Order-Purge entfernt seine Events.
 - `EmailOutbox`/`EmailEvent` hält Retry-Zustand und erfolgreichen Versand inkl. Benutzer/Aktion/Zeitpunkt.
+  `EmailEvent` bleibt als schlanker Verlaufsdatensatz auch nach dem Löschen der
+  Outbox-Zeile erhalten (`outboxId` wird `NULL`); Mailinhalte werden nicht
+  dauerhaft vorgehalten.
 - Nur nachweislich nicht gesendete Mails sind automatisch wiederholbar.
   `UNKNOWN` blockiert Wiederholung; Recovery erfolgt operatorgestützt und
   protokolliert nach Providerabgleich. Statuschecks schicken keine Mailtexte
@@ -359,6 +364,11 @@ Alle Rechte werden im Backend geprüft. `Admin` hat alle Rechte; `Kundenberater`
   abzufangen (siehe `hostinger-mail-cron.md`).
 - Auftragseigene Outbox-Inhalte und Mailereignisse werden beim Order-Purge
   ebenfalls gelöscht. Nicht auftragsgebundene Auth-Mails sind davon unabhängig.
+  Erfolgreich versendete Outbox-Zeilen werden 24 Stunden nach `sentAt`
+  entfernt; nicht eingereihte oder aufgelöste Zeilen nach 24 Stunden,
+  abgelehnte nach 30 Tagen. `PENDING`, `FAILED`, `SENDING` und `UNKNOWN`
+  bleiben bis zur Klärung stehen. Die zugehörigen `EmailEvent`-Verlaufszeilen
+  überleben die Outbox-Löschung.
 - Katalog-/Preisstammdaten werden manuell gepflegt.
 
 ## API-Sicherheitsgrenze
@@ -420,11 +430,12 @@ Alle Rechte werden im Backend geprüft. `Admin` hat alle Rechte; `Kundenberater`
 | Audit eines Auftrags                   | minimaler Aktionsdatensatz; zusammen mit Order-Purge entfernt                                                                                                 |
 | GCS-Objekt                             | keine Order-Purge-Kaskade; Lifecycle nach 180 Tagen ab Upload                                                                                                 |
 | Rechnung, Gutschrift, Mahnungsereignis | Admin-Archivierung und Restore; einheitlicher App-Purge 30 Tage nach Archivierung. Externe gesetzliche Archivierung bleibt Betreiberprozess und Go-live-Gate. |
+| E-Mail-Outbox                          | Erfolgreich versendet: Zeile 24 h nach Versand löschen; abgebrochen/nicht eingereiht: 24 h; abgelehnt: 30 Tage. Mailtext und Anhänge abgelehnter Mails werden sofort geleert. `PENDING`/`FAILED`/`SENDING`/`UNKNOWN` bleiben bis zur Klärung. Verlauf bleibt über `EmailEvent`. |
 | Invoice PDF                            | bei Bedarf aus aktuellem DB-Stand; nicht persistent in App/GCS                                                                                                |
 
 Der Node-App-Prozess startet den Maintenance-Scheduler nach dem Serverstart.
 Er führt alle 20 Minuten zwischen 05:00 und 23:00 Uhr Europe/Berlin
-Archiv-Purges und fällige Mail-Retries aus. Laufen mehrere App-Prozesse,
+Archiv-Purges, fällige Mail-Retries und die Outbox-Aufbewahrung aus. Laufen mehrere App-Prozesse,
 führt über einen Datenbank-Claim je Slot (`maintenanceSlot`) nur einer den
 Lauf aus; `scripts/cron.js` bleibt als manueller Einstieg für Prüfungen
 erhalten. Jeder Purge-Delete ist auf `archivedAt` und `purgeAt <= now`

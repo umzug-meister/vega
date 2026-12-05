@@ -4,7 +4,7 @@ import test, { type TestContext } from "node:test";
 import express from "express";
 import { prisma } from "../src/prisma.js";
 import { MailDeliveryError } from "../src/mail/hostinger-mail-client.js";
-import { deliverDueOutboxMail, deliverOutboxMail, MAIL_SENDING_STALE_MS, queueMail } from "../src/mail/mail-outbox-service.js";
+import { deliverDueOutboxMail, deliverOutboxMail, MAIL_SENDING_STALE_MS, purgeTerminalOutboxMail, queueMail } from "../src/mail/mail-outbox-service.js";
 import { MailService } from "../src/mail/mail-service.js";
 import { confirmUncertainMailSent, listUncertainMail, reconcileOutboxMail } from "../src/mail/mail-reconciliation.js";
 import { checkStaffEmailStatus, respondWithSendResult, sendStaffEmail } from "../src/mail/staff-email-service.js";
@@ -43,7 +43,7 @@ function fixture(context: TestContext) {
   }
   const defaults = {
     status: "PENDING", attempts: 0, lockedAt: null, sentAt: null, lastErrorCode: null,
-    nextAttemptAt: new Date(), createdAt: new Date(), orderId: "order", optionOrderId: null, reminderEventId: null,
+    nextAttemptAt: new Date(), createdAt: new Date(), updatedAt: new Date(), orderId: "order", optionOrderId: null, reminderEventId: null,
     kind: "OFFER", recipients: ["customer@example.test"], subject: "Test", contentHtml: "<p>Test</p>",
     signatureName: null, actorName: "Staff", attachments: [{ filename: "test.pdf", content: "cGRm" }],
   };
@@ -73,7 +73,18 @@ function fixture(context: TestContext) {
     }
     return { count };
   });
+  mock(prisma.emailOutbox, "deleteMany", async ({ where }: Row) => {
+    const remove = rows.filter((item) => matches(item, where));
+    rows = rows.filter((item) => !matches(item, where));
+    return { count: remove.length };
+  });
   mock(prisma.emailEvent, "create", async ({ data }: Row) => { events.push(data); return data; });
+  mock(prisma.emailEvent, "findMany", async ({ where, take }: Row) => events.filter((row) => matches(row, where)).slice(0, take).map((row) => ({ ...row })));
+  mock(prisma.emailEvent, "deleteMany", async ({ where }: Row) => {
+    const remove = events.filter((row) => matches(row, where));
+    events = events.filter((row) => !matches(row, where));
+    return { count: remove.length };
+  });
   mock(prisma.orderActivityEvent, "create", async ({ data }: Row) => { activities.push(data); return data; });
   mock(prisma.order, "updateMany", async (args: Row) => { effects.push({ model: "order", ...args }); return { count: 1 }; });
   mock(prisma.reminderEvent, "updateMany", async (args: Row) => { effects.push({ model: "reminder", ...args }); return { count: 1 }; });
@@ -208,6 +219,7 @@ test("permanent rejections stop, known-not-sent transient errors back off and la
   const rejected = f.add();
   await assert.rejects(deliverOutboxMail(rejected.id, new MailService({ send: async () => { throw new MailDeliveryError("ERR_VALIDATION_FAILED", false, 422); } })));
   assert.equal(f.rows()[0]!.status, "REJECTED");
+  assert.equal(f.rows()[0]!.contentHtml, "");
   const retry = f.add();
   const before = Date.now();
   await assert.rejects(deliverOutboxMail(retry.id, new MailService({ send: async () => { throw new MailDeliveryError("MAIL_NETWORK_ERROR", true); } })));
@@ -222,6 +234,33 @@ test("permanent rejections stop, known-not-sent transient errors back off and la
   );
   assert.deepEqual(progress, [{ processed: 1, total: 1, sent: 1, failed: 0 }]);
   assert.equal(f.rows()[0]!.status, "REJECTED");
+});
+
+test("terminal outbox retention deletes sent, abandoned and old rejected rows only", async (context) => {
+  const f = fixture(context);
+  const now = new Date("2026-12-05T12:00:00Z");
+  const hoursAgo = (hours: number) => new Date(now.getTime() - hours * 60 * 60 * 1000);
+  const daysAgo = (days: number) => new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
+
+  f.add({ id: "sent-old", status: "SENT", sentAt: hoursAgo(25), updatedAt: hoursAgo(25) });
+  f.add({ id: "sent-new", status: "SENT", sentAt: hoursAgo(23), updatedAt: hoursAgo(23) });
+  f.add({ id: "not-queued-old", status: "NOT_QUEUED", updatedAt: hoursAgo(25) });
+  f.add({ id: "resolved-old", status: "RESOLVED", updatedAt: hoursAgo(25) });
+  f.add({ id: "rejected-29d", status: "REJECTED", updatedAt: daysAgo(29) });
+  f.add({ id: "rejected-31d", status: "REJECTED", updatedAt: daysAgo(31) });
+  f.add({ id: "failed-old", status: "FAILED", updatedAt: daysAgo(60) });
+  f.add({ id: "unknown-old", status: "UNKNOWN", updatedAt: daysAgo(60) });
+  f.add({ id: "pending-old", status: "PENDING", updatedAt: daysAgo(60) });
+  f.add({ id: "sending-old", status: "SENDING", updatedAt: daysAgo(60) });
+  await prisma.emailEvent.create({ data: { id: "event-orphan", outboxId: null, orderId: null, kind: "OFFER", sentAt: daysAgo(2) } });
+  await prisma.emailEvent.create({ data: { id: "event-history", outboxId: null, orderId: "order", kind: "OFFER", sentAt: daysAgo(2) } });
+
+  assert.equal(await purgeTerminalOutboxMail(now, 1), 5);
+  assert.deepEqual(
+    f.rows().map((row) => row.id).sort(),
+    ["failed-old", "pending-old", "rejected-29d", "sending-old", "sent-new", "unknown-old"],
+  );
+  assert.deepEqual(f.events().map((event) => event.id), ["event-history"]);
 });
 
 test("staff response repeats stable UNKNOWN/SENDING/permanent outcome without rebuilding a mail", async (context) => {

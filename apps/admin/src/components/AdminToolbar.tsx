@@ -27,6 +27,7 @@ import {
   useMediaQuery,
   useTheme,
 } from "@mui/material";
+import { HEADER_HEIGHT } from "./layout.js";
 
 interface AdminToolbarProps {
   title: string;
@@ -119,7 +120,7 @@ export function AdminToolbar({
         ml: { md: `${sidebarWidth}px` },
       }}
     >
-      <Toolbar sx={{ minHeight: { xs: 58, md: 68 }, px: { xs: 1.5, sm: 2.5 } }}>
+      <Toolbar sx={{ minHeight: HEADER_HEIGHT, px: { xs: 1.5, sm: 2.5 } }}>
         <IconButton
           color="inherit"
           onClick={onOpenDrawer}

@@ -25,7 +25,9 @@ Es gibt keinen öffentlichen Wartungsendpunkt und keinen zweiten Mail-Service.
   `sentAt`, `NOT_QUEUED`/`RESOLVED` 24 Stunden nach der letzten Änderung und
   `REJECTED` 30 Tage nach der letzten Änderung. `PENDING`, `FAILED`, `SENDING`
   und `UNKNOWN` bleiben stehen. Beim Löschen wird `EmailEvent.outboxId` auf
-  `NULL` gesetzt; der Verlaufseintrag bleibt erhalten. Bei `REJECTED` werden
+  `NULL` gesetzt; der Verlaufseintrag bleibt erhalten. Verlaufseinträge ohne
+  Auftragsbezug werden nach 24 Stunden ebenfalls entfernt, da sie in keiner
+  Auftragshistorie erscheinen. Bei `REJECTED` werden
   Mailtext und Anhänge bereits bei der Ablehnung geleert, Betreff, Empfänger
   und Akteur bleiben für die Diagnose bis zur Löschung sichtbar.
 - Erfolg (`204`, ohne Body) → `SENT` + genau ein `EmailEvent`, atomar mit

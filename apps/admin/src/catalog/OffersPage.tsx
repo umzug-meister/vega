@@ -17,6 +17,7 @@ import {
   Typography,
 } from "@mui/material";
 import { AdminAlert as Alert } from "../components/AdminNotifications.js";
+import { HEADER_HEIGHT } from "../components/layout.js";
 import type {
   CatalogOfferDto,
   CatalogServiceRateDto,
@@ -394,7 +395,7 @@ export function OffersPage() {
               minWidth: 1200,
               "& thead th": {
                 position: "sticky",
-                top: { xs: "58px", md: "68px" },
+                top: HEADER_HEIGHT,
                 zIndex: 3,
                 bgcolor: "background.paper",
                 fontWeight: 600,

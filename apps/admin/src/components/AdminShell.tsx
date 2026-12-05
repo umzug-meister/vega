@@ -15,6 +15,7 @@ import {
   AdminSidebar,
 } from "./AdminSidebar.js";
 import { AdminToolbar } from "./AdminToolbar.js";
+import { HEADER_HEIGHT } from "./layout.js";
 import { AdminCard } from "./AdminCard.js";
 import { formatAdminRouteTitle, type AdminRoute } from "../routes.js";
 import type { StaffUser } from "../types.js";
@@ -286,7 +287,7 @@ export function AdminShell({
         component="main"
         sx={{
           ml: { md: `${sidebarWidth}px` },
-          pt: { xs: "58px", md: "68px" },
+          pt: `${HEADER_HEIGHT}px`,
           minHeight: "100vh",
         }}
       >
