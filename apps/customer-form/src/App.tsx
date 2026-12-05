@@ -215,7 +215,7 @@ export function App() {
     <ThemeProvider theme={theme}>
       <ScopedCssBaseline
         className="vega-customer-form"
-        sx={{ fontFamily: theme.typography.fontFamily }}
+        sx={{ fontFamily: theme.typography.fontFamily, fontSizeAdjust: "from-font" }}
       >
         <Box ref={root} sx={{ p: 2, m: "auto", maxWidth: 900 }}>
           {!resources ? (
@@ -257,14 +257,18 @@ export function App() {
                     component="fieldset"
                     disabled={submitting}
                     onBlur={(event) => {
-                      const control = (event.target as HTMLElement).closest(
-                        ".MuiFormControl-root",
-                      );
+                      const target = event.target;
+                      if (!(target instanceof Element)) return;
+                      const control = target.closest(".MuiFormControl-root");
                       if (
                         !control ||
                         control.contains(event.relatedTarget as Node | null)
                       )
                         return;
+                      const value = control.querySelector<
+                        HTMLInputElement | HTMLTextAreaElement
+                      >('input:not([type="hidden"]), textarea')?.value;
+                      if (!value?.trim()) return;
                       const message = validateStep(draft, activeStep);
                       if (!message) return;
                       const label = validationFieldLabel(
@@ -352,7 +356,18 @@ export function App() {
             onClose={() => setError("")}
             anchorOrigin={{ vertical: "bottom", horizontal: "center" }}
           >
-            <Alert severity="error" onClose={() => setError("")}>
+            <Alert
+              severity="error"
+              onClose={() => setError("")}
+              sx={{
+                alignItems: "safe center",
+                "& .MuiAlert-message": { flexGrow: 1, textAlign: "center" },
+                "& .MuiAlert-action": {
+                  alignItems: "safe center",
+                  paddingTop: 0,
+                },
+              }}
+            >
               {error}
             </Alert>
           </Snackbar>

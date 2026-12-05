@@ -63,6 +63,60 @@ test("invalid fields show an error toast, focus and scroll again on repeated val
   assert.ok(scrolled.at(-1)?.contains(lastName));
 });
 
+test("blur validates populated invalid fields but skips empty fields", async (context) => {
+  context.mock.method(globalThis, "fetch", async (url: string) =>
+    Response.json({
+      data: url.endsWith("/config")
+        ? {
+            privacyUrl: "https://example.test/privacy",
+            boxCalculatorUrl: null,
+            successUrl: null,
+            boxVolume: 0.1,
+            wardrobeBoxVolume: 0.5,
+            uploadsAvailable: false,
+            placesAvailable: false,
+          }
+        : [],
+    }),
+  );
+  const dom = await mount(createElement(App));
+  context.after(() => dom.cleanup());
+  await dom.flush();
+  const firstName = dom.container.querySelector<HTMLInputElement>(
+    'input[autocomplete="given-name"]',
+  )!;
+  const lastName = dom.container.querySelector<HTMLInputElement>(
+    'input[autocomplete="family-name"]',
+  )!;
+  const email = dom.container.querySelector<HTMLInputElement>(
+    'input[autocomplete="email"]',
+  )!;
+  const phone = dom.container.querySelector<HTMLInputElement>(
+    'input[autocomplete="tel"]',
+  )!;
+
+  await act(async () => {
+    firstName.focus();
+    lastName.focus();
+  });
+  assert.notEqual(firstName.getAttribute("aria-invalid"), "true");
+  assert.equal(dom.container.querySelector('[role="alert"]'), null);
+
+  await dom.input(firstName, "Ada");
+  await dom.input(lastName, "Lovelace");
+  await dom.input(email, "not-an-email");
+  await dom.input(phone, "+49 89 123456");
+  await act(async () => {
+    email.focus();
+    phone.focus();
+  });
+  assert.equal(email.getAttribute("aria-invalid"), "true");
+  assert.match(
+    dom.container.querySelector('[role="alert"]')?.textContent ?? "",
+    /E-Mail Adresse ist ungültig/,
+  );
+});
+
 test("lazy form steps retain contact input and load the native date input", async (context) => {
   const requests: string[] = [];
   context.mock.method(globalThis, "fetch", async (url: string) => {

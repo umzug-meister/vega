@@ -1,17 +1,21 @@
 import { createTheme } from "@mui/material/styles";
 
 export const theme = createTheme({
-  palette: { primary: { main: "#1774BF" } },
+  palette: {
+    primary: { main: "#1c5383" },
+    text: { primary: "#111111", secondary: "#333333" },
+  },
   shape: { borderRadius: 5 },
   typography: {
-    fontFamily: '"Montserrat","Arial",sans-serif',
+    fontFamily: '"Inter", sans-serif',
     fontSize: 14,
     fontWeightRegular: 400,
     h4: { fontWeight: 500 },
   },
   components: {
+    MuiButton: { defaultProps: { disableElevation: true } },
     MuiFormLabel: {
-      styleOverrides: { root: { color: "#1a1a1a", fontWeight: 400 } },
+      styleOverrides: { root: { color: "#000000", fontWeight: 400 } },
     },
     MuiTextField: {
       defaultProps: { size: "small", fullWidth: true, variant: "outlined" },
