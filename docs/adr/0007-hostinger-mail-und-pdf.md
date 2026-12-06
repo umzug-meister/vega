@@ -37,13 +37,18 @@
   in `EmailOutbox.attachments` gehalten und nach erfolgreichem Versand auf
   `NULL` gesetzt; dauerhaft gespeicherte PDFs entstehen nicht. Gutschrift- und
   Mahnungsmails verknüpfen die Outbox mit Auftrag bzw. `ReminderEvent`.
-- Bei einer neuen öffentlichen Anfrage gehen zwei Mails raus: die Bestätigung
-  an den Kunden und die Benachrichtigung an `companyEmail`. Die
+- Bei einer neuen öffentlichen Anfrage wird bei vorhandener Kunden-E-Mail
+  eine Bestätigung und bei konfigurierter `companyEmail` eine
+  Firmenbenachrichtigung eingereiht. Bei schnellen Anfragen mit bevorzugtem
+  WhatsApp-Kontakt entfällt die Kunden-E-Mail auch bei zusätzlich angegebener
+  E-Mail-Adresse; WhatsApp-Nachrichten oder SMS werden nicht automatisch
+  versendet. Die
   `V1.Send.Request`-Spezifikation der Hostinger-API kennt kein `Reply-To`
   (weder Header noch Feld); ein solcher Header kann über den genutzten
   API-Versand daher nicht gesetzt werden. Die Firmenmail enthält stattdessen
   Name, Auftragsnummer, einen Link zum Auftrag (`/edit/<Auftragsnummer>`,
-  Basis aus der serverseitigen `APP_BASE_URL`) und einen `mailto:`-Link auf die im Formular
+  Basis aus der serverseitigen `APP_BASE_URL`) und, sofern E-Mail als
+  Kontaktweg verwendet wird, einen `mailto:`-Link auf die im Formular
   angegebene Kundenadresse mit vorbelegtem Betreff. Ein echtes `Reply-To`
   bräuchte einen SMTP-Versandweg mit eigenen Zugangsdaten und ist als offene
   Architekturentscheidung nicht umgesetzt.

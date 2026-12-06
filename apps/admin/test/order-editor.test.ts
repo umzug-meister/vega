@@ -152,6 +152,30 @@ async function editor(
   return { ...view, firstName, save, events };
 }
 
+test("quick inquiry addresses do not acquire a default lift type", async (context) => {
+  const requests: Record<string, unknown>[] = [];
+  const details = createEmptyOrder().details;
+  details.quick = {
+    contactMethod: "email", furnitureAmount: "Ein Teil der Einrichtung",
+    boxRange: "21-40", fromLift: true, toLift: false, assemblyDetails: "",
+  };
+  const view = await editor(context, {
+    initialData: { ...input, details, orderSource: "schnell" },
+    write: (body) => {
+      requests.push(body);
+      return json({ error: { message: "Test" } }, 409);
+    },
+  });
+  const tab = [...view.container.querySelectorAll('[role="tab"]')].find((item) => item.textContent?.includes("Adressen"));
+  assert.ok(tab);
+  await view.click(tab);
+  assert.equal((view.container.textContent?.match(/Nicht angegeben/gu) ?? []).length, 2);
+  await view.click(view.save);
+  assert.ok(requests[0]);
+  assert.equal((requests[0].from as CreateOrderInput["from"]).liftType, undefined);
+  assert.equal((requests[0].to as NonNullable<CreateOrderInput["to"]>).liftType, undefined);
+});
+
 test("editor PDF waits for filename confirmation, persists only the name and downloads it", async (context) => {
   const writes: Record<string, unknown>[] = [];
   let pdfRequests = 0;

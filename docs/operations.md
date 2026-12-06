@@ -350,6 +350,17 @@ eine intakte Version kann weiterhin aktiviert werden. Verwaiste
 Versionsverzeichnisse ohne `package.json` werden beim Build mit Warnung
 übersprungen.
 
+Für die lokale Entwicklung von V2 kann die Prüfung beim Weiterblättern
+ausdrücklich übersprungen werden:
+
+```sh
+VITE_SKIP_STEP_VALIDATION=true npm run dev --workspace @vega/customer-form-v2 -- --port 5187
+```
+
+Die Option gilt nur für den Vite-Dev-Server im Modus `development`, nicht für
+Builds. Die Validierung beim Absenden und im Backend bleibt aktiv. Nach Änderung
+der Variable muss der Dev-Server neu gestartet werden.
+
 ### Installierbare Admin-App
 
 Die Admin-App bietet ein Manifest und einen Service Worker. Installation,

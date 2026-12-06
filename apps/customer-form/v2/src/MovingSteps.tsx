@@ -1,24 +1,23 @@
 import { Fragment, type Dispatch, type SetStateAction } from "react";
 import {
   Box,
-  Button,
   Divider,
+  FormControl,
   FormLabel,
   Grid,
-  IconButton,
   InputAdornment,
   Paper,
   ToggleButton,
   ToggleButtonGroup,
   Typography,
 } from "@mui/material";
-import AddOutlined from "@mui/icons-material/AddOutlined";
-import DeleteOutline from "@mui/icons-material/DeleteOutlineOutlined";
-import type { OrderAddressInput } from "@vega/domain";
+import { ORDER_DISPOSAL_DETAILS_MAX_LENGTH, type OrderAddressInput } from "@vega/domain";
 import { AddressFields } from "./AddressFields.js";
 import { SelectField } from "./SelectField.js";
+import { SpecialItems } from "./SpecialItems.js";
 import {
   Column,
+  DismantlingFields,
   Field,
   Heading,
   Info,
@@ -31,113 +30,16 @@ import {
   floors,
   liftTypes,
   movementObjects,
-  newSpecialItem,
   parkingDistances,
   suggestVisit,
   type FormDraft,
   type FormResources,
-  type SpecialItem,
 } from "./form-model.js";
 
 export interface StepProps {
   draft: FormDraft;
   setDraft: Dispatch<SetStateAction<FormDraft>>;
   resources: FormResources;
-}
-
-function SpecialItems({
-  value,
-  onChange,
-  dimensions,
-  weight,
-}: {
-  value: SpecialItem[];
-  onChange: (items: SpecialItem[]) => void;
-  dimensions?: boolean;
-  weight?: boolean;
-}) {
-  const fields: Array<[keyof SpecialItem, string, string?]> = [
-    ["name", "Bezeichnung"],
-    ...(dimensions
-      ? ([
-          ["width", "Breite", "cm"],
-          ["depth", "Tiefe", "cm"],
-          ["height", "Höhe", "cm"],
-        ] as Array<[keyof SpecialItem, string, string]>)
-      : []),
-    ...(weight
-      ? ([["weight", "Gewicht", "kg"]] as Array<
-          [keyof SpecialItem, string, string]
-        >)
-      : []),
-    ["quantity", "Anzahl"],
-  ];
-  return (
-    <Column>
-      {value.map((item) => (
-        <Fragment key={item.id}>
-          <Grid container spacing={1} sx={{ alignItems: "center" }}>
-            <Grid size={{ xs: 2, sm: 1 }}>
-              <IconButton
-                color="error"
-                aria-label="Gegenstand entfernen"
-                onClick={() =>
-                  onChange(value.filter((entry) => entry.id !== item.id))
-                }
-              >
-                <DeleteOutline />
-              </IconButton>
-            </Grid>
-            {fields.map(([key, label, unit]) => (
-              <Grid
-                key={key}
-                size={
-                  key === "name"
-                    ? { xs: 10, sm: 5, md: 3 }
-                    : { xs: 4, sm: 3, md: 2 }
-                }
-              >
-                <Field
-                  label={label}
-                  value={item[key]}
-                  type={key === "name" ? "text" : "number"}
-                  slotProps={{
-                    htmlInput: { min: 0 },
-                    input: {
-                      endAdornment: unit ? (
-                        <InputAdornment position="end">{unit}</InputAdornment>
-                      ) : undefined,
-                    },
-                  }}
-                  onChange={(event) =>
-                    onChange(
-                      value.map((entry) =>
-                        entry.id === item.id
-                          ? { ...entry, [key]: event.target.value }
-                          : entry,
-                      ),
-                    )
-                  }
-                />
-              </Grid>
-            ))}
-          </Grid>
-          <Divider />
-        </Fragment>
-      ))}
-      <Box sx={{ display: "flex", justifyContent: "end" }}>
-        <Button
-          color="info"
-          variant="contained"
-          size="small"
-          startIcon={<AddOutlined />}
-          onClick={() => onChange([...value, newSpecialItem()])}
-        >
-          Zeile
-        </Button>
-      </Box>
-    </Column>
-  );
 }
 
 export function MovingStep({
@@ -236,6 +138,10 @@ export function MovingStep({
         }
       />
       {address.movementObject === "Haus" ? (
+        <FormControl component="fieldset" sx={{ border: 0, m: 0, p: 0, minWidth: 0 }}>
+          <FormLabel component="legend" sx={{ mb: 1 }}>
+            Welche Stockwerke sind betroffen?
+          </FormLabel>
         <Paper
           elevation={0}
           sx={{
@@ -264,6 +170,7 @@ export function MovingStep({
             ))}
           </ToggleButtonGroup>
         </Paper>
+        </FormControl>
       ) : (
         <>
           <SelectField
@@ -334,34 +241,24 @@ export function MovingStep({
       )}
       {departure ? (
         <>
+          <SwitchField
+            label="Entsorgung"
+            value={Boolean(address.disposalRequested)}
+            onChange={(disposalRequested) => update({ disposalRequested })}
+          />
+          {address.disposalRequested && (
+            <Field
+              label="Was soll entsorgt werden?"
+              multiline
+              minRows={3}
+              value={address.disposalDetails ?? ""}
+              slotProps={{ htmlInput: { maxLength: ORDER_DISPOSAL_DETAILS_MAX_LENGTH } }}
+              onChange={(event) => update({ disposalDetails: event.target.value })}
+            />
+          )}
           {toggle("demontage", "Möbel Abbau")}
           {address.demontage && (
-            <Column>
-              <Column>
-                <Info>
-                  Ein abschließender Aufbau der Küche ist zurzeit leider nicht
-                  möglich.
-                </Info>
-                {number(
-                  "kitchenWidth",
-                  "Küchenbreite",
-                  "Meter",
-                  "Breite der Küchenzeile zum Abbauen",
-                )}
-              </Column>
-              {number(
-                "bedNumber",
-                "Betten",
-                "Stück",
-                "Anzahl der Betten zum Abbauen",
-              )}
-              {number(
-                "wardrobeWidth",
-                "Gesamtbreite der Schränke",
-                "Meter",
-                "Breite aller Schränke zum Abbauen",
-              )}
-            </Column>
+            <DismantlingFields address={address} update={update} />
           )}
           <Heading>besondere Gegenstände</Heading>
           {(["bulky", "heavy", "expensive"] as const).map((key, index) => (

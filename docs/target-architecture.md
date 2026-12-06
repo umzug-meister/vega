@@ -247,6 +247,21 @@ Alle Rechte werden im Backend geprüft. `Admin` hat alle Rechte; `Kundenberater`
   Beziehungen transaktional geschrieben; API-Reads und Rechnungsadressen
   verwenden die relationalen Werte. Der validierte Formularsnapshot bleibt
   für die übrigen Details erhalten.
+- V2-Kunden können beim Auszug Entsorgung anfragen und optional beschreiben.
+  Wunsch und Beschreibung werden als validierte Auszugsadressdetails gespeichert
+  und im Admin-Auftrag beim Auszug angezeigt und bearbeitet; daraus entsteht
+  keine automatische Preisposition.
+- Die Kundenformulare verwenden die freigegebene Farbpalette: Chocolate
+  `#CA7232`, Dusk Blue `#1C5383`, Beige `#F2F3D9`, Deep Forest `#034732`
+  und Sea Green `#008148`. Im V2-Schnellformular ist Sea Green die
+  Primärfarbe; das detaillierte V2-Formular verwendet Dusk Blue. Die
+  Auswahlkarten zeigen die Primärfarbe des jeweiligen Formulars auf einem
+  stark aufgehellten Hintergrund und einen rechts ausgerichteten
+  „Auswählen“-Chip in der jeweiligen Primärfarbe; die Überschrift der
+  V2-Auswahl verwendet Deep Forest.
+- Die schnelle V2-Variante ist eine einseitige öffentliche Anfrage mit der
+  Quelle `schnell`. Der gesondert validierte Vertrag und die Abbildung stehen in
+  [ADR 0003](./adr/0003-wordpress-einbettung-und-public-api.md).
 - Nach der serverseitigen Katalognormalisierung wird der gesamte Auftrag
   erneut validiert, bevor Nummer oder Datensatz geschrieben werden.
   Bereits gespeicherte Katalogpositionen bleiben historische Snapshots,
@@ -418,8 +433,9 @@ Alle Rechte werden im Backend geprüft. `Admin` hat alle Rechte; `Kundenberater`
 - Formularoptionen stammen aus einer expliziten Safe-Projektion, nicht aus
   einem generischen öffentlichen Optionsendpunkt. Möbelvolumen wird beim
   Kundeneingang aus Katalog und gespeicherten Kartonvolumina serverseitig
-  normalisiert. Fehlende Kartonvolumina werden als unvollständiges Volumen
-  gekennzeichnet, nicht als vollständig berechnete Nullwerte dargestellt.
+  normalisiert. Fehlende Kartonvolumina und Anfragen ohne Möbel- oder
+  Kartonangaben werden als unvollständiges Volumen gekennzeichnet, nicht als
+  vollständig berechnete Nullwerte dargestellt.
 - Loader-Basis und Hostnamen werden zur Laufzeit aufgelöst. Kein Hostname in Vite-Variablen, die in Clientassets gebündelt werden.
 - CORS erlaubt nur die konfigurierte produktive WordPress-Origin und explizite nichtproduktive Test-Origin.
 - Das WordPress-Plugin soll keine alten öffentlichen Order-/Options-REST-Routen in der neuen Integration weiterverwenden.

@@ -5,6 +5,8 @@ import { createApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
 import { prisma } from "../src/prisma.js";
 import { EMPTY_SETTINGS } from "../src/settings/settings-input.js";
+import { quickOrderFixture } from "./fixtures/order.js";
+import type { CreateOrderInput } from "@vega/domain";
 
 test("healthcheck has security/request-id headers and obeys the CORS allowlist", async (context) => {
   const app = createApp(loadConfig({
@@ -138,6 +140,7 @@ test("both anonymous order aliases require configured privacy before creating an
     settingsReads++;
     return { id: 1, ...EMPTY_SETTINGS };
   });
+
   Reflect.set(rateModel, "upsert", async () => ({ count: 1 }));
   Reflect.set(prisma, "$transaction", async () => { throw new Error("Order creation must not be reached"); });
   context.after(() => {
@@ -167,4 +170,80 @@ test("both anonymous order aliases require configured privacy before creating an
     assert.equal((await response.json()).error.code, "CUSTOMER_FORM_NOT_CONFIGURED");
   }
   assert.equal(settingsReads, 2);
+});
+
+test("public quick requests persist their source and details without weakening the detailed contract", async (context) => {
+  const saved: Array<{ source: string; data: CreateOrderInput }> = [];
+  const mails: Array<{ recipients: unknown }> = [];
+  const settingsModel = prisma.appSettings;
+  const rateModel = prisma.publicApiRateLimit;
+  const originalRead = settingsModel.findUniqueOrThrow;
+  const originalLimit = rateModel.upsert;
+  const originalTransaction = prisma.$transaction;
+  Reflect.set(settingsModel, "findUniqueOrThrow", async () => ({
+    id: 1, ...EMPTY_SETTINGS, dataPrivacyUrl: "https://example.test/privacy", companyEmail: "company@example.test",
+  }));
+  Reflect.set(rateModel, "upsert", async () => ({ count: 1 }));
+  Reflect.set(prisma, "$transaction", async (operation: (tx: object) => Promise<unknown>) => operation({
+    orderNumberSequence: { update: async () => ({ nextValue: 1001 + saved.length }) },
+    order: { create: async ({ data }: { data: { source: string; data: CreateOrderInput } }) => {
+      saved.push({ source: data.source, data: data.data });
+      return { id: "order-test" };
+    } },
+    orderActivityEvent: { create: async () => ({}) },
+    emailOutbox: { create: async ({ data }: { data: { recipients: unknown } }) => {
+      mails.push(data);
+      return { id: `mail-${mails.length}` };
+    } },
+  }));
+  context.after(() => {
+    Reflect.set(settingsModel, "findUniqueOrThrow", originalRead);
+    Reflect.set(rateModel, "upsert", originalLimit);
+    Reflect.set(prisma, "$transaction", originalTransaction);
+  });
+  const app = createApp(loadConfig({ NODE_ENV: "test", BETTER_AUTH_SECRET: "test-only-secret-for-vega-auth-tests-32-chars" }));
+  const server = app.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  context.after(() => new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve())));
+  const address = server.address();
+  assert.ok(address && typeof address !== "string");
+  const post = (body: unknown) => fetch(`http://127.0.0.1:${address.port}/api/public/orders`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+  });
+  const input = quickOrderFixture();
+  assert.equal((await post(input)).status, 201);
+  assert.equal(saved[0]?.source, "schnell");
+  assert.equal(saved[0]?.data.details?.furniture.volumeComplete, false);
+  assert.deepEqual(saved[0]?.data.details?.quick, input.details?.quick);
+  assert.equal(mails.length, 2);
+  const phoneOnly = {
+    ...input, customer: { ...input.customer, email: "", phone: "089123456" },
+    details: { ...input.details!, quick: { ...input.details!.quick!, contactMethod: "whatsapp" as const } },
+  };
+  assert.equal((await post(phoneOnly)).status, 201);
+  assert.equal(mails.length, 3);
+  assert.deepEqual(mails[2]?.recipients, ["company@example.test"]);
+  const whatsappWithEmail = { ...phoneOnly, customer: { ...phoneOnly.customer, email: "customer@example.test" } };
+  assert.equal((await post(whatsappWithEmail)).status, 201);
+  assert.equal(mails.length, 4);
+  assert.deepEqual(mails[3]?.recipients, ["company@example.test"]);
+  assert.equal((await post({ ...input, privacyAccepted: false })).status, 400);
+  assert.equal((await post({ ...input, customer: { ...input.customer, email: "" } })).status, 400);
+  assert.equal((await post({ ...input, customer: { ...input.customer, email: "", phone: "089123456" } })).status, 400);
+  assert.equal((await post({ ...whatsappWithEmail, customer: { ...whatsappWithEmail.customer, phone: "" } })).status, 400);
+  assert.equal((await post({ ...input, orderSource: "check24" })).status, 400);
+  assert.equal((await post({ ...input, movingDate: "2001-01-01", dateFrom: "2001-01-01", dateTo: "2001-01-02" })).status, 400);
+  assert.equal(saved.length, 3);
+  const { quick: _quick, ...detailedDetails } = input.details!;
+  const detailed = {
+    ...input,
+    orderSource: "check24",
+    customer: { ...input.customer, phone: "089123456" },
+    from: { ...input.from, movementObject: "Wohnung", liftType: "kein Aufzug", runningDistance: "10 m.", area: "30 m²" },
+    to: { ...input.to!, movementObject: "Wohnung", liftType: "kein Aufzug", runningDistance: "10 m." },
+    details: detailedDetails,
+  };
+  assert.equal((await post(detailed)).status, 201);
+  assert.equal(saved[3]?.source, "umzugruckzuck.de");
+  assert.equal(saved[3]?.data.details?.furniture.volumeComplete, false);
 });

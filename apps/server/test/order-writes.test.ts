@@ -17,7 +17,7 @@ import {
   orderRelationCreates,
   orderRelations,
 } from "../src/orders/order-relations.js";
-import { orderFixture } from "./fixtures/order.js";
+import { orderFixture, quickOrderFixture } from "./fixtures/order.js";
 
 const unexpected = async (_input?: unknown): Promise<never> => {
   throw new Error("Unexpected database operation");
@@ -75,6 +75,28 @@ function storedOrder(input = orderFixture(), revision = 0): StoredOrder {
     })),
   } as StoredOrder;
 }
+
+test("disposal information survives relational storage and readback", () => {
+  const input = orderFixture();
+  input.from.disposalRequested = true;
+  input.from.disposalDetails = "Ein altes Sofa";
+  const stored = storedOrder(input);
+  assert.deepEqual(orderDataWithRelations(stored).from, input.from);
+});
+
+test("quick inquiry details survive relational storage and staff normalization", async () => {
+  const input = quickOrderFixture();
+  const loaded = orderDataWithRelations(storedOrder(input));
+  assert.deepEqual(loaded.details?.quick, input.details?.quick);
+  assert.equal(loaded.details?.furniture.ownItems, "Ein Sofa");
+  assert.equal(loaded.from.disposalDetails, "Altes Sofa");
+  assert.equal(loaded.from.kitchenWidth, 3);
+  assert.equal(loaded.from.bedNumber, 1);
+  assert.equal(loaded.from.wardrobeWidth, 2);
+  const saved = await normalizeOrderCatalogInput(loaded, loaded);
+  assert.deepEqual(saved.details?.quick, input.details?.quick);
+  assert.equal(saved.details?.furniture.volumeComplete, false);
+});
 
 async function serve(context: TestContext, transaction: object) {
   context.mock.method(
@@ -180,6 +202,33 @@ test("public creation queues the runtime order link only in the company notifica
     queued[1]!.contentHtml,
     /href="https:\/\/runtime\.example\.test\/edit\/1000"/u,
   );
+});
+
+test("public orders without furniture or boxes keep the volume incomplete", async (context) => {
+  const saved: CreateOrderInput[] = [];
+  context.mock.method(
+    client,
+    "$transaction",
+    async (operation: (tx: object) => Promise<unknown>) =>
+      operation({
+        orderNumberSequence: { update: async () => ({ nextValue: 1001 }) },
+        order: {
+          create: async ({ data }: { data: { data: CreateOrderInput } }) => {
+            saved.push(data.data);
+            return { id: "order-test" };
+          },
+        },
+        orderActivityEvent: { create: async () => ({}) },
+        emailOutbox: { create: async () => ({ id: "mail" }) },
+      }),
+  );
+  await createOrder(publicFixture(), "public", "-", settings);
+  const withBoxes = publicFixture();
+  withBoxes.details!.furniture.boxes = 2;
+  await createOrder(withBoxes, "public", "-", settings);
+  assert.equal(saved[0]?.details?.furniture.volumeComplete, false);
+  assert.equal(saved[1]?.details?.furniture.volumeComplete, true);
+  assert.equal(saved[1]?.details?.furniture.volume, 2);
 });
 
 test("stored orders retain the previous public order source", () => {

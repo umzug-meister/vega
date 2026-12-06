@@ -8,6 +8,7 @@ import {
   Autocomplete,
   Box,
   Button,
+  Checkbox,
   FormControlLabel,
   Grid,
   IconButton,
@@ -27,6 +28,7 @@ import type {
   CustomerFormConfig,
   OrderFurnitureInput,
 } from "@vega/domain";
+import { ORDER_DISPOSAL_DETAILS_MAX_LENGTH } from "@vega/domain";
 import { apiRequest } from "../api/api-request.js";
 import type { OrderFormValue } from "./order-form-types.js";
 import { OrderImages } from "./OrderImages.js";
@@ -64,7 +66,8 @@ export function FurnitureTab({
   onFurnitureChange,
   orderNumber,
 }: FurnitureTabProps) {
-  const [listTab, setListTab] = useState(0);
+  const [listTab, setListTab] = useState(value.details.quick ? 1 : 0);
+  const [quickListConfirmed, setQuickListConfirmed] = useState(false);
   const [catalogFurniture, setCatalogFurniture] = useState<
     CatalogFurnitureDto[]
   >([]);
@@ -116,12 +119,24 @@ export function FurnitureTab({
   }, []);
 
   function updateFurniture(patch: Partial<typeof furniture>) {
-    onFurnitureChange({ ...furniture, ...patch });
+    const listChanged = "items" in patch || "boxes" in patch || "wardrobeBoxes" in patch;
+    if (listChanged) setQuickListConfirmed(false);
+    onFurnitureChange({
+      ...furniture,
+      ...patch,
+      ...(value.details.quick && listChanged ? { volumeComplete: false } : {}),
+    });
   }
 
   function recalculateVolume() {
     if (!volumeConfig) return;
-    updateFurniture(calculateFurnitureVolume(furniture, volumeConfig));
+    const calculated = calculateFurnitureVolume(furniture, volumeConfig);
+    const quickListComplete =
+      !value.details.quick ||
+      (quickListConfirmed &&
+        (furniture.items.length > 0 || furniture.boxes > 0 || furniture.wardrobeBoxes > 0) &&
+        furniture.items.every((item) => item.name.trim() && item.quantity > 0 && (item.volume ?? 0) > 0));
+    onFurnitureChange({ ...furniture, ...calculated, volumeComplete: calculated.volumeComplete && quickListComplete });
   }
 
   function addItem() {
@@ -148,6 +163,19 @@ export function FurnitureTab({
   return (
     <Stack spacing={2}>
       {orderNumber !== undefined && <OrderImages orderNumber={orderNumber} />}
+      {value.details.quick && (
+        <AdminCard variant="outlined">
+          <Stack spacing={1}>
+            <Typography component="h2" variant="h6">Angaben aus der schnellen Anfrage</Typography>
+            <Typography>Umzugsmenge: {value.details.quick.furnitureAmount}</Typography>
+            <Typography>Geschätzte Kartonanzahl: {value.details.quick.boxRange}</Typography>
+            <Typography>Aufzug beim Auszug: {value.details.quick.fromLift ? "Ja" : "Nein"}</Typography>
+            <Typography>Aufzug beim Einzug: {value.details.quick.toLift ? "Ja" : "Nein"}</Typography>
+            {value.details.quick.assemblyDetails && <Typography sx={{ whiteSpace: "pre-wrap" }}>Montage: {value.details.quick.assemblyDetails}</Typography>}
+            {furniture.ownItems && <Typography sx={{ whiteSpace: "pre-wrap" }}>Möbelliste: {furniture.ownItems}</Typography>}
+          </Stack>
+        </AdminCard>
+      )}
       <Grid container spacing={2} sx={{ alignItems: "stretch" }}>
         <Grid
           size={{ xs: 12, sm: 6, lg: 4 }}
@@ -174,6 +202,38 @@ export function FurnitureTab({
                 }
                 label="Einpacken erwünscht?"
               />
+              <FormControlLabel
+                control={
+                  <Switch
+                    checked={value.from.disposalRequested ?? false}
+                    onChange={(event) =>
+                      update({
+                        from: {
+                          ...value.from,
+                          disposalRequested: event.target.checked,
+                          ...(event.target.checked ? {} : { disposalDetails: "" }),
+                        },
+                      })
+                    }
+                  />
+                }
+                label="Entsorgung erwünscht?"
+              />
+              {value.from.disposalRequested && (
+                <TextField
+                  label="Was soll entsorgt werden?"
+                  multiline
+                  minRows={3}
+                  fullWidth
+                  value={value.from.disposalDetails ?? ""}
+                  slotProps={{ htmlInput: { maxLength: ORDER_DISPOSAL_DETAILS_MAX_LENGTH } }}
+                  onChange={(event) =>
+                    update({
+                      from: { ...value.from, disposalDetails: event.target.value },
+                    })
+                  }
+                />
+              )}
               <FormControlLabel
                 control={
                   <Switch
@@ -382,6 +442,15 @@ export function FurnitureTab({
               )}
               {volumeConfigError && (
                 <Alert severity="error">{volumeConfigError}</Alert>
+              )}
+              {value.details.quick && (
+                <FormControlLabel
+                  control={<Checkbox checked={quickListConfirmed} onChange={(event) => {
+                    setQuickListConfirmed(event.target.checked);
+                    if (!event.target.checked) onFurnitureChange({ ...furniture, volumeComplete: false });
+                  }} />}
+                  label="Möbel- und Kartonliste ist vollständig"
+                />
               )}
               <Grid container spacing={1} sx={{ alignItems: "center" }}>
                 <Grid size={{ xs: 12, sm: 7, md: 7 }}>

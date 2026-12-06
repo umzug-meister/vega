@@ -109,7 +109,7 @@ export function FurnitureCalculator({ draft, setDraft, resources }: StepProps) {
   return (
     <Column gap={4}>
       <Column>
-        <Heading>Kartons</Heading>
+        <Heading level={4}>Kartons</Heading>
         <Grid container spacing={4} sx={{ alignItems: "flex-end" }}>
           <Grid size={12}>
             <Info>
@@ -160,7 +160,7 @@ export function FurnitureCalculator({ draft, setDraft, resources }: StepProps) {
         if (!furniture.length) return null;
         return (
           <Column key={category.id}>
-            <Heading>{category.name}</Heading>
+            <Heading level={4}>{category.name}</Heading>
             <Grid container spacing={4} sx={{ alignItems: "flex-end" }}>
               {furniture.map((item) => {
                 const key = `${item.id}:${category.id}`;
@@ -219,18 +219,18 @@ export function RequestStep({
   imagesBusy: boolean;
 }) {
   return (
-    <Section title="Auftrag absenden">
+    <Section title="Anfrage absenden">
       <Column>
         <Info>
-          Damit wir Ihnen ein passendes Angebot machen können, brauchen wir noch
-          ein paar Informationen zu Ihren Möbeln. Laden Sie Bilder hoch oder
-          berechnen Sie Ihr Umzugsvolumen.
+          Damit wir Ihnen ein passendes Angebot machen können, helfen uns
+          Angaben zu Ihren Möbeln. Laden Sie Bilder hoch, berechnen Sie Ihr
+          Umzugsvolumen oder beschreiben Sie Ihr Umzugsgut in der Nachricht.
         </Info>
       </Column>
       <Box>
         <Accordion>
           <AccordionSummary expandIcon={<ExpandMoreOutlined />}>
-            <Typography variant="h6" color="primary">
+            <Typography component="span" variant="h6" color="primary">
               Bilder anhängen
             </Typography>
           </AccordionSummary>
@@ -245,7 +245,7 @@ export function RequestStep({
         </Accordion>
         <Accordion>
           <AccordionSummary expandIcon={<ExpandMoreOutlined />}>
-            <Typography variant="h6" color="primary">
+            <Typography component="span" variant="h6" color="primary">
               Umzugsvolumen berechnen
             </Typography>
           </AccordionSummary>

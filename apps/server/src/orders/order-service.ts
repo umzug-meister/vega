@@ -41,6 +41,10 @@ export async function createOrder(
         furniture: {
           ...furniture,
           volumeComplete:
+            normalizedInput.orderSource !== "schnell" &&
+            (furniture.items.length > 0 ||
+              furniture.boxes > 0 ||
+              furniture.wardrobeBoxes > 0) &&
             !(furniture.boxes > 0 && !settings?.boxCbm) &&
             !(furniture.wardrobeBoxes > 0 && !settings?.kleiderboxCbm),
           volume:
@@ -108,7 +112,8 @@ export async function createOrder(
     });
     let outboxId: string | undefined;
     const outboxIds: string[] = [];
-    if (source === "public" && normalizedInput.customer.email) {
+    if (source === "public" && normalizedInput.customer.email &&
+      !(normalizedInput.orderSource === "schnell" && normalizedInput.details?.quick?.contactMethod === "whatsapp")) {
       const draft = emailDefaults.inquiryReceived(customerName, orderNumber);
       const outbox = await transaction.emailOutbox.create({
         data: {
@@ -132,7 +137,9 @@ export async function createOrder(
         customerName,
         orderNumber,
         appBaseUrl,
-        normalizedInput.customer.email,
+        normalizedInput.orderSource === "schnell" && normalizedInput.details?.quick?.contactMethod === "whatsapp"
+          ? undefined
+          : normalizedInput.customer.email,
       );
       const outbox = await transaction.emailOutbox.create({
         data: {

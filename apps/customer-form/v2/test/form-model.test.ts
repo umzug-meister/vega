@@ -8,6 +8,9 @@ import {
   liftTypes,
   localDate,
   movementObjects,
+  newSpecialItem,
+  specialItemsError,
+  specialText,
   suggestVisit,
   validateStep,
   validationFieldLabel,
@@ -89,6 +92,21 @@ function completeDraft() {
   };
   return draft;
 }
+test("disposal request and description are submitted only when requested", () => {
+  const draft = completeDraft();
+  draft.from.disposalRequested = true;
+  draft.from.disposalDetails = "Ein altes Sofa";
+  const payload = createPayload(draft, resources);
+  assert.equal(payload.from.disposalRequested, true);
+  assert.equal(payload.from.disposalDetails, "Ein altes Sofa");
+  const validated = validateOrderCreateInput(payload);
+  assert.equal(validated.ok, true);
+  if (validated.ok) assert.equal(validated.value.from.disposalDetails, "Ein altes Sofa");
+  draft.from.disposalRequested = false;
+  const declined = createPayload(draft, resources);
+  assert.equal(declined.from.disposalRequested, false);
+  assert.equal(declined.from.disposalDetails, undefined);
+});
 test("initial contact defaults and all five long-form steps match the legacy flow", () => {
   assert.ok(movementObjects.includes("Maisonette-Wohnung"));
   assert.equal(liftTypes.at(-1), "Lastenaufzug");
@@ -266,6 +284,40 @@ test("calculator sums category-specific furniture and explicitly marks missing b
     createPayload(draft, unconfigured).details?.furniture.volumeComplete,
     false,
   );
+});
+test("hidden dismantling values do not block and rooms above 100 are rejected", () => {
+  const draft = completeDraft();
+  draft.from.bedNumber = "-1";
+  draft.from.demontage = true;
+  assert.equal(validationFieldLabel(draft, 1, validateStep(draft, 1)!), "Betten");
+  draft.from.demontage = false;
+  assert.equal(validateStep(draft, 1), null);
+  draft.from.roomsNumber = "101";
+  assert.equal(
+    validationFieldLabel(draft, 1, validateStep(draft, 1)!),
+    "Anzahl der Zimmer",
+  );
+});
+test("special items require a name and keep unknown measurements unknown", () => {
+  const draft = completeDraft();
+  draft.heavy = true;
+  draft.heavyItems[0] = { ...draft.heavyItems[0]!, weight: "200" };
+  assert.match(validateStep(draft, 1)!, /Bezeichnung/);
+  assert.equal(specialItemsError([newSpecialItem()]), null);
+  draft.heavyItems[0]!.name = "Tresor";
+  assert.equal(validateStep(draft, 1), null);
+  assert.equal(
+    specialText(draft.heavyItems, true, true),
+    "1 × Tresor (? × ? × ? cm), 200 kg",
+  );
+  draft.heavyItems[0]!.quantity = "0";
+  assert.match(validateStep(draft, 1)!, /gültige Anzahl/);
+});
+test("payload without calculator input marks the volume as incomplete", () => {
+  const draft = completeDraft();
+  assert.equal(createPayload(draft, resources).details?.furniture.volumeComplete, false);
+  draft.boxes = 3;
+  assert.equal(createPayload(draft, resources).details?.furniture.volumeComplete, true);
 });
 test("JPEG compression dimensions enforce 2000 px without upscaling", () => {
   assert.deepEqual(imageDimensions(6000, 4000), { width: 2000, height: 1333 });

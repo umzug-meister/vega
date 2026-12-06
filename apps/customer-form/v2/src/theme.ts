@@ -20,7 +20,23 @@ export const theme = createTheme({
     MuiTextField: {
       defaultProps: { size: "small", fullWidth: true, variant: "outlined" },
     },
-    MuiOutlinedInput: { styleOverrides: { root: { minHeight: 43 } } },
+    MuiOutlinedInput: {
+      styleOverrides: {
+        root: { minHeight: 43 },
+        // #8a8a8a reaches 3.4:1 on white, enough for non-text UI contrast.
+        notchedOutline: { borderColor: "#8a8a8a" },
+      },
+    },
+    MuiToggleButton: {
+      styleOverrides: {
+        root: ({ theme }) => ({
+          "&.Mui-focusVisible": {
+            outline: `2px solid ${theme.palette.primary.main}`,
+            outlineOffset: 2,
+          },
+        }),
+      },
+    },
     MuiGrid: { styleOverrides: { root: { alignItems: "center" } } },
     MuiIconButton: {
       styleOverrides: {
@@ -38,5 +54,11 @@ export const theme = createTheme({
         },
       },
     },
+  },
+});
+
+export const quickTheme = createTheme(theme, {
+  palette: {
+    primary: theme.palette.augmentColor({ color: { main: "#008148" } }),
   },
 });

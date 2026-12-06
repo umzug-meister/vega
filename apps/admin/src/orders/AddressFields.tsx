@@ -169,9 +169,14 @@ export function AddressFields({
           <TextField
             select
             label="Aufzug"
-            value={value.liftType ?? "kein Aufzug"}
+            value={value.liftType ?? ""}
+            slotProps={{
+              select: { displayEmpty: true },
+              ...(!value.liftType ? { inputLabel: { shrink: true } } : {}),
+            }}
             onChange={(event) => onChange({ liftType: event.target.value })}
           >
+            <MenuItem value="">Nicht angegeben</MenuItem>
             {ORDER_ADDRESS_LIFT_TYPES.map((lift) => (
               <MenuItem key={lift} value={lift}>
                 {lift}
