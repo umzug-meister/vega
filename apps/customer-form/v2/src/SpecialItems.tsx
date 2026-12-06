@@ -39,7 +39,9 @@ export function SpecialItems({
           <Box
             sx={{
               display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 140px), 1fr))",
+              gridTemplateColumns: dimensions || weight
+                ? "repeat(auto-fit, minmax(min(100%, 140px), 1fr))"
+                : "minmax(0, 1fr) minmax(84px, 120px)",
               gap: 1,
               alignItems: "center",
             }}
@@ -47,7 +49,7 @@ export function SpecialItems({
             {fields.map(([key, label, unit]) => (
               <Box
                 key={key}
-                sx={key === "name" ? { gridColumn: "1 / -1" } : undefined}
+                sx={key === "name" && (dimensions || weight) ? { gridColumn: "1 / -1" } : undefined}
               >
                 <Field
                   label={label}

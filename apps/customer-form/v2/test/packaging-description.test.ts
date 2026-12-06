@@ -66,7 +66,19 @@ test("customer packaging renders formatted catalog descriptions", async () => {
     assert.equal(cardStyle.maxWidth, "900px");
     assert.equal(cardStyle.marginLeft, "auto");
     assert.equal(cardStyle.marginRight, "auto");
-    assert.equal(cardStyle.alignSelf, "center");
+    assert.equal(cardStyle.alignSelf, "stretch");
+    const quantity = card.querySelector('input[type="number"]')?.closest(".MuiTextField-root")?.parentElement;
+    assert.ok(quantity);
+    assert.equal(app.window.getComputedStyle(quantity).marginTop, "auto");
+    const price = [...card.querySelectorAll("h5")].find((item) => item.textContent?.includes("4,00"));
+    const description = card.querySelector("strong");
+    assert.ok(price);
+    assert.ok(description);
+    const taxNote = [...quantity.querySelectorAll("span")].find((item) => item.textContent === "inkl. MwSt");
+    assert.ok(taxNote);
+    assert.ok(description.compareDocumentPosition(taxNote) & app.window.Node.DOCUMENT_POSITION_FOLLOWING);
+    assert.ok(taxNote.compareDocumentPosition(price) & app.window.Node.DOCUMENT_POSITION_FOLLOWING);
+    assert.ok(price.compareDocumentPosition(quantity.querySelector("input")!) & app.window.Node.DOCUMENT_POSITION_FOLLOWING);
     assert.ok(app.container.textContent?.includes("Transportiert Kleidung"));
     assert.ok(!app.container.textContent?.includes("Möchten Sie Verpackung bei uns kaufen?"));
   } finally {

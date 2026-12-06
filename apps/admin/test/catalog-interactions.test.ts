@@ -286,6 +286,14 @@ test("packing description uses the rich-text editor and saves formatted HTML", a
     )!;
     await app.input(nameInput, "Neue Kleiderbox");
     assert.ok(preview.textContent?.includes("Neue Kleiderbox"));
+    const versionSelector = preview.querySelector('[aria-label="Formularversion für Vorschau"]')!;
+    await app.click([...versionSelector.querySelectorAll("button")].find((button) => button.textContent === "V2")!);
+    assert.ok(preview.textContent?.includes("Neue Kleiderbox"));
+    assert.equal(versionSelector.querySelector('button[value="v2"]')?.getAttribute("aria-pressed"), "true");
+    const previewCard = preview.querySelector(".MuiCard-root")!;
+    const previewPrice = [...previewCard.querySelectorAll("h5")].find((heading) => heading.textContent?.includes("4,00"))!;
+    assert.ok(preview.querySelector("strong")!.compareDocumentPosition(previewPrice) & app.window.Node.DOCUMENT_POSITION_FOLLOWING);
+    assert.equal(app.container.querySelector('[aria-label="Formularversion für Vorschau"] button[value="v2"]')?.getAttribute("aria-pressed"), "true");
     assert.ok(dialog.querySelector('button[aria-label="Fett"]'));
     assert.equal(dialog.querySelector("strong")?.textContent, "knitterfrei");
     await app.click(
@@ -368,6 +376,12 @@ test("packing cards show the customer order and retain actions for hidden entrie
     assert.ok(visible.textContent?.includes("4,00"));
     assert.equal(visible.querySelector("img")?.getAttribute("referrerpolicy"), "no-referrer");
     assert.equal(visible.querySelector("input")?.readOnly, true);
+    await app.click(app.container.querySelector('[aria-label="Formularversion für Vorschau"] button[value="v2"]')!);
+    const visibleV2 = app.container.querySelector('[aria-label="Im Kundenformular sichtbar"]')!;
+    assert.equal(app.window.getComputedStyle(visibleV2.querySelector(".MuiCard-root")!.parentElement!).display, "grid");
+    assert.ok(visibleV2.querySelector('button[aria-label="Aktionen für Eintrag 1"]'));
+    assert.ok(app.container.querySelector('[aria-label="Im Kundenformular ausgeblendet"] button[aria-label="Aktionen für Eintrag 3"]'));
+    await app.click(app.container.querySelector('[aria-label="Formularversion für Vorschau"] button[value="v1"]')!);
     await app.click(hidden.querySelector('button[aria-haspopup="menu"]')!);
     await app.click([...app.window.document.querySelectorAll('[role="menuitem"]')].find((item) => item.textContent?.includes("Löschen"))!);
     assert.deepEqual(writes, ["DELETE /api/admin/catalog/packings/3"]);

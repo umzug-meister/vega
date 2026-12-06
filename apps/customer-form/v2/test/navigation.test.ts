@@ -283,18 +283,48 @@ test("selection opens both forms and preserves drafts when returning", async (co
     .find((input) => !input.closest("[hidden]"));
   assert.ok(firstName);
   assert.equal(requests.length, 7);
-  await dom.input(firstName, "Ada");
-  const back = [...dom.container.querySelectorAll("button")].find(
-    (button) => button.textContent === "zurück",
+  assert.equal(firstName.value, "Ada");
+  assert.deepEqual(
+    [...dom.container.querySelectorAll<HTMLInputElement>('input[type="date"]')]
+      .filter((input) => !input.closest("[hidden]")).map((input) => input.value),
+    ["2099-02-01", "2099-02-20"],
   );
-  assert.ok(back);
-  assert.equal(back.disabled, false);
+  await dom.input(firstName, "Grace");
+  for (const [autocomplete, value] of [
+    ["family-name", "Beispiel"],
+    ["email", "grace@example.test"],
+    ["tel", "089123456"],
+  ]) {
+    const input = [...dom.container.querySelectorAll<HTMLInputElement>(`input[autocomplete="${autocomplete}"]`)]
+      .find((item) => !item.closest("[hidden]"));
+    assert.ok(input);
+    await dom.input(input, value);
+  }
+  const next = [...dom.container.querySelectorAll("button")].find((button) => button.textContent === "weiter")!;
+  await dom.click(next);
+  await act(async () => { await import("../src/MovingSteps.js"); });
+  await dom.flush();
+  const detailedFromStreet = [...dom.container.querySelectorAll<HTMLInputElement>('input[autocomplete="street-address"]')]
+    .find((input) => !input.closest("[hidden]"));
+  assert.ok(detailedFromStreet);
+  assert.equal(detailedFromStreet.value, "Altstraße 1");
+  await dom.input(detailedFromStreet, "Andere Straße 3");
+  const back = [...dom.container.querySelectorAll("button")].find((button) => button.textContent === "zurück")!;
+  await dom.click(back);
   await dom.click(back);
   assert.ok(dom.container.querySelector("h1")?.textContent?.includes("Umzug planen"));
   assert.equal(dom.window.getComputedStyle(dom.container.querySelector("h1")!).color, "rgb(3, 71, 50)");
-  assert.ok(firstName.closest("[hidden]"));
+  await dom.click(quick);
+  assert.equal(quickName.value, "Grace");
+  assert.equal(fromStreet.value, "Andere Straße 3");
+  assert.equal(toStreet.value, "Neustraße 2");
+  assert.equal(volume.getAttribute("aria-pressed"), "true");
+  await dom.input(quickName, "");
+  await dom.click(quickBack);
   await chooseDetailed(dom);
-  assert.equal(firstName.value, "Ada");
+  const restoredName = [...dom.container.querySelectorAll<HTMLInputElement>('input[autocomplete="given-name"]')]
+    .find((input) => !input.closest("[hidden]"));
+  assert.equal(restoredName?.value, "");
   assert.equal(requests.length, 7);
 });
 

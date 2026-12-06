@@ -5,7 +5,10 @@ import {
   useEffect,
   useRef,
   useState,
+  type Dispatch,
+  type SetStateAction,
 } from "react";
+import { berlinCalendarDate } from "@vega/domain";
 import {
   Alert,
   Box,
@@ -30,11 +33,13 @@ import { Column, visuallyHiddenSx } from "./components.js";
 import {
   createPayload,
   initialDraft,
+  syncCommonDraftChanges,
   paths,
   steps,
   validateStep,
   validationFieldLabel,
   type FormResources,
+  type FormDraft,
   type ImageDraft,
 } from "./form-model.js";
 import { loadResources, request } from "./api.js";
@@ -64,6 +69,23 @@ const ImageUploader = lazy(() =>
 
 export function App() {
   const [selection, setSelection] = useState<"quick" | "detailed" | null>(null);
+  const [drafts, setDrafts] = useState(() => {
+    const today = berlinCalendarDate();
+    return {
+      detailed: initialDraft(),
+      quick: { ...initialDraft(), movingDate: today, dateFrom: today, dateTo: today, heavyItems: [] },
+    };
+  });
+  const updateDraft = useCallback((form: "quick" | "detailed", update: SetStateAction<FormDraft>) => {
+    setDrafts((current) => {
+      const previous = current[form];
+      const next = typeof update === "function" ? update(previous) : update;
+      const other = form === "quick" ? "detailed" : "quick";
+      return { ...current, [form]: next, [other]: syncCommonDraftChanges(previous, next, current[other]) };
+    });
+  }, []);
+  const setQuickDraft = useCallback<Dispatch<SetStateAction<FormDraft>>>((update) => updateDraft("quick", update), [updateDraft]);
+  const setDetailedDraft = useCallback<Dispatch<SetStateAction<FormDraft>>>((update) => updateDraft("detailed", update), [updateDraft]);
   const [detailedVisited, setDetailedVisited] = useState(false);
   const [quickVisited, setQuickVisited] = useState(false);
   const selectionHeading = useRef<HTMLHeadingElement>(null);
@@ -165,25 +187,28 @@ export function App() {
       <div hidden={selection !== "quick"}>
         <ThemeProvider theme={quickTheme}>
           <ScopedCssBaseline className="vega-customer-form" sx={{ fontFamily: quickTheme.typography.fontFamily, fontSizeAdjust: "from-font" }}>
-            <QuickForm onBack={() => setSelection(null)} />
+            <QuickForm draft={drafts.quick} setDraft={setQuickDraft} onBack={() => setSelection(null)} />
           </ScopedCssBaseline>
         </ThemeProvider>
       </div>
     )}
     {detailedVisited && (
       <div hidden={selection !== "detailed"}>
-        <DetailedForm onBack={() => setSelection(null)} />
+        <DetailedForm draft={drafts.detailed} setDraft={setDetailedDraft} onBack={() => setSelection(null)} />
       </div>
     )}
     </>
   );
 }
 
-function DetailedForm({ onBack }: { onBack: () => void }) {
+function DetailedForm({ draft, setDraft, onBack }: {
+  draft: FormDraft;
+  setDraft: Dispatch<SetStateAction<FormDraft>>;
+  onBack: () => void;
+}) {
   const skipStepValidation =
     typeof __VEGA_SKIP_STEP_VALIDATION__ !== "undefined" &&
     __VEGA_SKIP_STEP_VALIDATION__;
-  const [draft, setDraft] = useState(initialDraft);
   const [resources, setResources] = useState<FormResources | null>(null);
   const [loadError, setLoadError] = useState("");
   const [retry, setRetry] = useState(0);

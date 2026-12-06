@@ -47,7 +47,11 @@ Die V2 beginnt mit einer Auswahl zwischen schneller Kostenschätzung und
 detailliertem Angebot. Das detaillierte Angebot öffnet das bestehende lange
 Formular. Im Verpackungsschritt sind die Artikel immer sichtbar; gewählte
 Mengen werden als Verpackungspositionen übermittelt. Ohne Auswahl wird kein
-Verpackungsbedarf gemeldet. Die einseitige schnelle Kostenschätzung verwendet denselben
+Verpackungsbedarf gemeldet. Beim Wechsel zwischen den beiden V2-Wegen werden
+gemeinsame Kontakt-, Termin-, Adress- und Leistungsangaben sowie Freitext und
+Datenschutzbestätigung im laufenden Formular synchronisiert. Die jeweils
+eigenständigen Angaben bleiben im jeweiligen Entwurf erhalten; es erfolgt keine
+dauerhafte Speicherung im Browser. Die einseitige schnelle Kostenschätzung verwendet denselben
 öffentlichen Order-POST mit dem explizit validierten Kennzeichen `schnell`.
 Sie benötigt vollständige Adressen, Stockwerke, Aufzugauswahl, Zimmerzahl,
 qualitative Möbelmenge, Kartonbereich, Termin, Vor- und Nachname, die gewählte

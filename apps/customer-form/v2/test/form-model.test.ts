@@ -11,6 +11,7 @@ import {
   newSpecialItem,
   specialItemsError,
   specialText,
+  syncCommonDraftChanges,
   suggestVisit,
   validateStep,
   validationFieldLabel,
@@ -62,6 +63,52 @@ const resources: FormResources = {
   ],
   rates: [],
 };
+
+test("synchronizes changed common fields without replacing form-specific data or untouched defaults", () => {
+  const quick = initialDraft();
+  const detailed = initialDraft();
+  quick.movingDate = "2099-01-01";
+  detailed.movingDate = "2099-01-02";
+  detailed.furniture = { "2": 3 };
+  detailed.from.area = "80 m²";
+  const changedQuick = {
+    ...quick,
+    customer: { ...quick.customer, firstName: "Ada" },
+    from: { ...quick.from, street: "Altstraße 1", roomsNumber: "3", demontage: true, bedNumber: "2" },
+    to: { ...quick.to, street: "Neustraße 2", montage: true },
+    note: "Bitte klingeln",
+    privacyAccepted: true,
+    heavyItems: [],
+  };
+  const updatedDetailed = syncCommonDraftChanges(quick, changedQuick, detailed);
+  assert.equal(updatedDetailed.customer.firstName, "Ada");
+  assert.equal(updatedDetailed.from.street, "Altstraße 1");
+  assert.equal(updatedDetailed.from.roomsNumber, "3");
+  assert.equal(updatedDetailed.from.demontage, true);
+  assert.equal(updatedDetailed.from.bedNumber, "2");
+  assert.equal(updatedDetailed.to.street, "Neustraße 2");
+  assert.equal(updatedDetailed.to.montage, true);
+  assert.equal(updatedDetailed.note, "Bitte klingeln");
+  assert.equal(updatedDetailed.privacyAccepted, true);
+  assert.equal(updatedDetailed.movingDate, "2099-01-02");
+  assert.deepEqual(updatedDetailed.furniture, { "2": 3 });
+  assert.equal(updatedDetailed.from.area, "80 m²");
+  assert.equal(updatedDetailed.heavyItems.length, 1);
+
+  const changedDetailed = {
+    ...updatedDetailed,
+    customer: { ...updatedDetailed.customer, firstName: "" },
+    from: { ...updatedDetailed.from, street: "Andere Straße 3", area: "100 m²" },
+    privacyAccepted: false,
+  };
+  const updatedQuick = syncCommonDraftChanges(updatedDetailed, changedDetailed, changedQuick);
+  assert.equal(updatedQuick.customer.firstName, "");
+  assert.equal(updatedQuick.from.street, "Andere Straße 3");
+  assert.equal(updatedQuick.privacyAccepted, false);
+  assert.equal(updatedQuick.from.area, quick.from.area);
+  assert.equal(updatedQuick.movingDate, "2099-01-01");
+  assert.deepEqual(updatedQuick.heavyItems, []);
+});
 function completeDraft() {
   const draft = initialDraft();
   draft.customer = {

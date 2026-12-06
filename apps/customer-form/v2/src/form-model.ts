@@ -156,6 +156,44 @@ export function initialDraft(): FormDraft {
     images: [],
   };
 }
+
+function syncChangedFields<T>(
+  previous: T,
+  next: T,
+  target: T,
+  fields: readonly (keyof T)[],
+): T {
+  let result = target;
+  for (const field of fields) {
+    if (!Object.is(previous[field], next[field])) {
+      if (result === target) result = { ...target };
+      result[field] = next[field];
+    }
+  }
+  return result;
+}
+
+export function syncCommonDraftChanges(previous: FormDraft, next: FormDraft, target: FormDraft): FormDraft {
+  const commonAddressFields = [
+    "street", "postalCode", "city", "floor", "liftType",
+  ] as const;
+  return {
+    ...syncChangedFields(previous, next, target, [
+      "dateFixed", "movingDate", "dateFrom", "dateTo", "note", "privacyAccepted",
+    ]),
+    customer: syncChangedFields(previous.customer, next.customer, target.customer, [
+      "salutation", "firstName", "lastName", "email", "phone",
+    ]),
+    from: syncChangedFields(previous.from, next.from, target.from, [
+      ...commonAddressFields, "roomsNumber", "demontage", "packservice",
+      "disposalRequested", "disposalDetails", "kitchenWidth", "bedNumber", "wardrobeWidth",
+    ]),
+    to: syncChangedFields(previous.to, next.to, target.to, [
+      ...commonAddressFields, "montage",
+    ]),
+  };
+}
+
 export function suggestVisit(draft: FormDraft) {
   return draft.from.movementObject === "Haus";
 }

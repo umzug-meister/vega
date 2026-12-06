@@ -112,7 +112,10 @@ und ist in der Admin-Bearbeitung schreibgeschützt. Die Admin-API weist
 Die Verpackungsverwaltung zeigt dieselben Artikel wie das Kundenformular.
 Öffentlich sichtbare Artikel stehen in Formularreihenfolge; ausgeblendete
 Artikel bleiben in einem gesondert gekennzeichneten Bereich bearbeitbar. Die
-Vorschau im Bearbeitungsdialog aktualisiert sich während der Eingabe. Der Server
+Vorschau im Bearbeitungsdialog aktualisiert sich während der Eingabe. Die
+Verpackungsverwaltung zeigt umschaltbare Ansichten für die
+Kundenformularversionen V1 und V2; die gewählte Version gilt auch für die
+Vorschau im Bearbeitungsdialog. Der Server
 normalisiert Beschreibungen mit derselben HTML-Allowlist wie im E-Mail-Editor;
 der Formularclient rendert nur diese Ausgabe. Optionale HTTP(S)-Medienlinks
 werden im Kundenformular und in der Admin-Vorschau ohne Referrer geladen.

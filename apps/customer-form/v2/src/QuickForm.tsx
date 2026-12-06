@@ -32,10 +32,11 @@ import RadioButtonUnchecked from "@mui/icons-material/RadioButtonUnchecked";
 import WhatsApp from "@mui/icons-material/WhatsApp";
 import { ContactFields, MovingDateFields } from "./ContactStep.js";
 import { Column, DismantlingFields, Field, quickFollowUpSx, SwitchField, visuallyHiddenSx } from "./components.js";
-import { floors, initialDraft, liftTypes, newSpecialItem, specialItemsError, specialText, type FormDraft } from "./form-model.js";
+import { floors, liftTypes, newSpecialItem, specialItemsError, specialText, type FormDraft } from "./form-model.js";
 import { SelectField } from "./SelectField.js";
 import { SpecialItems } from "./SpecialItems.js";
 import { request } from "./api.js";
+import type { StepProps } from "./MovingSteps.js";
 
 const volumeOptions = [
   { label: "Nur einzelne Möbelstücke", description: "Einzelne Gegenstände" },
@@ -232,11 +233,7 @@ export function QuickConfirmation({ orderNumber, config }: {
   );
 }
 
-export function QuickForm({ onBack }: { onBack: () => void }) {
-  const [draft, setDraft] = useState<FormDraft>(() => {
-    const today = berlinCalendarDate();
-    return { ...initialDraft(), movingDate: today, dateFrom: today, dateTo: today, heavyItems: [] };
-  });
+export function QuickForm({ draft, setDraft, onBack }: Pick<StepProps, "draft" | "setDraft"> & { onBack: () => void }) {
   const [heavyPresets, setHeavyPresets] = useState<HeavyPresets>({ Klavier: false, Tresor: false });
   const [volume, setVolume] = useState("");
   const [boxes, setBoxes] = useState("");
