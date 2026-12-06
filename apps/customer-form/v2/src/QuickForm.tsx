@@ -21,6 +21,7 @@ import {
   Grid,
   Radio,
   RadioGroup,
+  Stack,
   ToggleButton,
   ToggleButtonGroup,
   Typography,
@@ -184,6 +185,53 @@ export function createQuickPayload(draft: FormDraft, quick: QuickDraft): CreateO
   };
 }
 
+export function QuickConfirmation({ orderNumber, config }: {
+  orderNumber: number;
+  config: Pick<CustomerFormConfig, "companyEmail" | "whatsappNumber">;
+}) {
+  const followUpMessage = `Guten Tag,\n\nzu meiner Anfrage ${orderNumber} möchte ich Ihnen weitere Details senden.\n\n`;
+  const emailAddress = config.companyEmail;
+  const emailAt = emailAddress?.lastIndexOf("@") ?? -1;
+  const emailRecipient = emailAddress && emailAt > 0
+    ? `${encodeURIComponent(emailAddress.slice(0, emailAt))}@${encodeURIComponent(emailAddress.slice(emailAt + 1))}`
+    : null;
+  return (
+    <Box sx={{ textAlign: "center" }}>
+      <Box role="status">
+        <Typography component="h1" variant="h4" sx={{ color: "#034732" }}>Vielen Dank für Ihre Anfrage</Typography>
+        <Typography variant="h6" component="p" sx={{ mt: 2 }}>
+          Ihre Anfrage bei <strong>Umzug Ruck Zuck</strong> wurde übermittelt.
+        </Typography>
+        <Typography sx={{ mt: 2 }}>Ihre Anfragenummer:</Typography>
+        <Typography component="p" variant="h3" color="primary" sx={{ mt: 1, fontWeight: 700 }}>{orderNumber}</Typography>
+      </Box>
+      {(emailRecipient || config.whatsappNumber) && (
+        <Box component="section" sx={{ mt: 4 }}>
+          <Typography>
+            Sie können uns gerne weitere Details, zum Beispiel Bilder oder eine Möbelliste, {emailRecipient && config.whatsappNumber ? "per E-Mail oder WhatsApp" : emailRecipient ? "per E-Mail" : "per WhatsApp"} senden.
+          </Typography>
+          <Stack direction={{ xs: "column", sm: "row" }} spacing={2} sx={{ mt: 2, justifyContent: "center", alignItems: "center" }}>
+            {emailRecipient && (
+              <Button component="a" variant="outlined" startIcon={<EmailOutlined />}
+                sx={{ "&&": { color: "#034732", borderColor: "#034732" }, "&:hover": { backgroundColor: "rgba(3, 71, 50, 0.04)" } }}
+                href={`mailto:${emailRecipient}?subject=${encodeURIComponent(`Anfrage ${orderNumber}`)}&body=${encodeURIComponent(followUpMessage)}`}>
+                Per E-Mail senden
+              </Button>
+            )}
+            {config.whatsappNumber && (
+              <Button component="a" variant="outlined" startIcon={<WhatsApp />} target="_blank" rel="noopener noreferrer"
+                sx={{ "&&": { color: "primary.main", borderColor: "primary.main" } }}
+                href={`https://wa.me/${config.whatsappNumber.slice(1)}?text=${encodeURIComponent(followUpMessage)}`}>
+                WhatsApp öffnen
+              </Button>
+            )}
+          </Stack>
+        </Box>
+      )}
+    </Box>
+  );
+}
+
 export function QuickForm({ onBack }: { onBack: () => void }) {
   const [draft, setDraft] = useState<FormDraft>(() => {
     const today = berlinCalendarDate();
@@ -246,14 +294,10 @@ export function QuickForm({ onBack }: { onBack: () => void }) {
       setSubmitting(false);
     }
   };
-
   return (
     <Box ref={rootRef} sx={{ p: 2, m: "auto", maxWidth: 900 }}>
-      {orderNumber !== null ? (
-        <Box role="status" sx={{ textAlign: "center" }}>
-          <Typography component="h1" variant="h4" color="primary">Vielen Dank für Ihre Anfrage</Typography>
-          <Typography sx={{ mt: 2 }}>Ihre Anfrage wurde übermittelt. Ihre Anfragenummer lautet {orderNumber}.</Typography>
-        </Box>
+      {orderNumber !== null && config ? (
+        <QuickConfirmation orderNumber={orderNumber} config={config} />
       ) : (
       <Box component="form" method="post" aria-label="Schnelle Kostenschätzung" noValidate onSubmit={(event: FormEvent<HTMLFormElement>) => void submit(event)}>
       <Box component="fieldset" disabled={submitting} sx={{ border: 0, p: 0, m: 0, minWidth: 0 }}>

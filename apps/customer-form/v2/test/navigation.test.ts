@@ -3,7 +3,7 @@ import { createElement, act } from "react";
 import test from "node:test";
 import { mount } from "../../../admin/test/dom-test-helpers.js";
 import { App } from "../src/App.js";
-import { createQuickPayload } from "../src/QuickForm.js";
+import { createQuickPayload, QuickConfirmation } from "../src/QuickForm.js";
 import { initialDraft } from "../src/form-model.js";
 import { ORDER_ADDRESS_LIFT_TYPES, type CreateOrderInput } from "@vega/domain";
 import viteConfig from "../vite.config.js";
@@ -16,6 +16,28 @@ async function chooseDetailed(dom: Awaited<ReturnType<typeof mount>>) {
   await dom.click(button);
   await dom.flush();
 }
+
+test("quick confirmation only offers configured contact methods", async () => {
+  for (const [companyEmail, whatsappNumber, expected] of [
+    [null, null, []],
+    ["info+test@example.test", null, ["Per E-Mail senden"]],
+    [null, "+491234567890", ["WhatsApp öffnen"]],
+  ] as const) {
+    const dom = await mount(createElement(QuickConfirmation, {
+      orderNumber: 1234, config: { companyEmail, whatsappNumber },
+    }));
+    try {
+      const links = [...dom.container.querySelectorAll<HTMLAnchorElement>("a")];
+      assert.match(dom.container.querySelector('[role="status"]')?.textContent ?? "", /Ihre Anfrage bei Umzug Ruck Zuck wurde übermittelt/);
+      assert.deepEqual(links.map((link) => link.textContent?.trim()), expected);
+      if (companyEmail) assert.match(links[0]!.href, /^mailto:info%2Btest@example\.test\?/);
+      if (whatsappNumber) assert.match(dom.container.textContent ?? "", /per WhatsApp senden/);
+      if (!companyEmail && !whatsappNumber) assert.doesNotMatch(dom.container.textContent ?? "", /weitere Details/);
+    } finally {
+      await dom.cleanup();
+    }
+  }
+});
 
 test("quick assembly submits only selected options still available for dismantling", () => {
   const draft = initialDraft();
@@ -281,6 +303,7 @@ test("quick request submits losslessly after validation and retains input after 
   context.mock.method(globalThis, "fetch", async (url: string, init?: RequestInit) => {
     if (url.endsWith("/config")) return Response.json({ data: {
       privacyUrl: "https://example.test/privacy", boxCalculatorUrl: null, successUrl: null,
+      companyEmail: "company@example.test", whatsappNumber: "+491234567890",
       boxVolume: null, wardrobeBoxVolume: null, uploadsAvailable: false, placesAvailable: false,
     } });
     assert.equal(url, "/api/public/orders");
@@ -487,6 +510,15 @@ test("quick request submits losslessly after validation and retains input after 
   await dom.click(submit);
   await dom.flush();
   assert.match(dom.container.querySelector('[role="status"]')?.textContent ?? "", /1234/);
+  const emailLink = [...dom.container.querySelectorAll<HTMLAnchorElement>("a")].find((item) => item.textContent?.includes("Per E-Mail senden"))!;
+  const whatsappLink = [...dom.container.querySelectorAll<HTMLAnchorElement>("a")].find((item) => item.textContent?.includes("WhatsApp öffnen"))!;
+  const emailUrl = new URL(emailLink.href);
+  const whatsappUrl = new URL(whatsappLink.href);
+  assert.equal(emailUrl.pathname, "company@example.test");
+  assert.match(emailUrl.searchParams.get("subject") ?? "", /1234/);
+  assert.match(emailUrl.searchParams.get("body") ?? "", /1234/);
+  assert.equal(whatsappUrl.origin + whatsappUrl.pathname, "https://wa.me/491234567890");
+  assert.match(whatsappUrl.searchParams.get("text") ?? "", /1234/);
   assert.equal(submitted.length, 3);
   assert.equal(submitted[2]?.details?.furniture.heavy, true);
   assert.equal(submitted[2]?.details?.furniture.heavyText, "1 × Klavier\n1 × Tresor\n2 × Flügel (100 × 80 × 60 cm), 200 kg");

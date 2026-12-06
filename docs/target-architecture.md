@@ -189,7 +189,10 @@ WordPress bleibt CMS und Einbettungsfläche. Es ist nicht länger Order-Backend,
 - Settings Service: versionierter Singleton für die sechs aktiven
   Legacy-Optionen (`boxCbm`, `kleiderboxCbm`, `origin`, `dataPrivacyUrl`,
   `successUrl`, `boxCalculatorUrl`) und freigegebene Mailwerte
-  (`companyEmail`, `emailFromName`, `emailFromAddress`). Änderung nur durch
+  (`companyEmail`, `emailFromName`, `emailFromAddress`) sowie die öffentliche
+  `whatsappNumber` im internationalen Format. Firmenempfänger und
+  WhatsApp-Nummer stehen dem Kundenformular für die Kontaktlinks zur Verfügung.
+  Änderung nur durch
   Admins, Konfliktschutz über Revision; leere Werte bleiben unkonfiguriert.
 - PDF Service: Rechnungen werden serverseitig aus aktuellen DB-Daten im
   übernommenen Legacy-Layout erzeugt; Gutschrift- und Mahn-PDFs ebenso.

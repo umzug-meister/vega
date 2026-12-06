@@ -11,6 +11,8 @@ const resources: FormResources = {
     privacyUrl: null,
     boxCalculatorUrl: null,
     successUrl: null,
+    companyEmail: null,
+    whatsappNumber: null,
     boxVolume: null,
     wardrobeBoxVolume: null,
     uploadsAvailable: false,
@@ -36,7 +38,6 @@ const resources: FormResources = {
 
 test("customer packaging renders formatted catalog descriptions", async () => {
   const draft = initialDraft();
-  draft.packingRequested = true;
   const app = await mount(
     createElement(Packaging, {
       draft,
@@ -67,6 +68,7 @@ test("customer packaging renders formatted catalog descriptions", async () => {
     assert.equal(cardStyle.marginRight, "auto");
     assert.equal(cardStyle.alignSelf, "center");
     assert.ok(app.container.textContent?.includes("Transportiert Kleidung"));
+    assert.ok(!app.container.textContent?.includes("Möchten Sie Verpackung bei uns kaufen?"));
   } finally {
     await app.cleanup();
   }
@@ -108,7 +110,7 @@ test("packing cards wrap names and make wide descriptions keyboard-scrollable", 
 
 test("customer packaging quantities remain editable", async () => {
   function Form() {
-    const [draft, setDraft] = useState(() => ({ ...initialDraft(), packingRequested: true }));
+    const [draft, setDraft] = useState(initialDraft);
     return createElement(Packaging, { draft, setDraft, resources });
   }
   const app = await mount(createElement(Form));

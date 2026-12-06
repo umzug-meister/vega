@@ -23,7 +23,6 @@ import {
   Info,
   NumberInput,
   Section,
-  SwitchField,
 } from "./components.js";
 import { calculateVolume } from "./form-model.js";
 import type { StepProps } from "./MovingSteps.js";
@@ -32,67 +31,58 @@ import { PackingCard } from "./PackingCard.js";
 
 export function Packaging({ draft, setDraft, resources }: StepProps) {
   return (
-    <Section title="Verpackung benötigt?">
-      <SwitchField
-        label="Möchten Sie Verpackung bei uns kaufen?"
-        value={draft.packingRequested}
-        onChange={(packingRequested) =>
-          setDraft((current) => ({ ...current, packingRequested }))
-        }
-      />
-      {draft.packingRequested && (
-        <Grid container spacing={4} sx={{ alignItems: "stretch" }}>
-          {resources.packings.map((packing) => {
-            const key = `packaging:${packing.id}`;
-            const quantity = draft.quantities[key] ?? 0;
-            return (
-              <Grid key={packing.id} size={12}>
-                <PackingCard
-                  name={packing.name}
-                  price={packing.price}
-                  description={packing.description}
-                  media={packing.media}
-                  quantity={
-                    <Field
-                      label="Anzahl"
-                      fullWidth={false}
-                      type="number"
-                      value={quantity || ""}
-                      slotProps={{
-                        htmlInput: { min: 0 },
-                        input: {
-                          endAdornment:
-                            quantity > 0 ? (
-                              <CheckOutlined color="primary" />
-                            ) : (
-                              <ShoppingCartCheckoutOutlined color="disabled" />
-                            ),
+    <Section title="Verpackungsmaterial">
+      <Grid container spacing={4} sx={{ alignItems: "stretch" }}>
+        {resources.packings.map((packing) => {
+          const key = `packaging:${packing.id}`;
+          const quantity = draft.quantities[key] ?? 0;
+          return (
+            <Grid key={packing.id} size={12}>
+              <PackingCard
+                name={packing.name}
+                price={packing.price}
+                description={packing.description}
+                media={packing.media}
+                quantity={
+                  <Field
+                    label="Anzahl"
+                    fullWidth={false}
+                    type="number"
+                    value={quantity || ""}
+                    slotProps={{
+                      htmlInput: { min: 0 },
+                      input: {
+                        endAdornment:
+                          quantity > 0 ? (
+                            <CheckOutlined color="primary" />
+                          ) : (
+                            <ShoppingCartCheckoutOutlined color="disabled" />
+                          ),
+                      },
+                    }}
+                    onChange={(event) =>
+                      setDraft((current) => ({
+                        ...current,
+                        quantities: {
+                          ...current.quantities,
+                          [key]: Math.max(0, Number(event.target.value)),
                         },
-                      }}
-                      onChange={(event) =>
-                        setDraft((current) => ({
-                          ...current,
-                          quantities: {
-                            ...current.quantities,
-                            [key]: Math.max(0, Number(event.target.value)),
-                          },
-                        }))
-                      }
-                    />
-                  }
-                />
-              </Grid>
-            );
-          })}
-          {!resources.packings.length && (
-            <Grid size={12}>
-              <Typography color="text.secondary">
-                Derzeit ist kein Verpackungsmaterial hinterlegt.
-              </Typography>
+                      }))
+                    }
+                  />
+                }
+              />
             </Grid>
-          )}
-        </Grid>
-      )}
+          );
+        })}
+        {!resources.packings.length && (
+          <Grid size={12}>
+            <Typography color="text.secondary">
+              Derzeit ist kein Verpackungsmaterial hinterlegt.
+            </Typography>
+          </Grid>
+        )}
+      </Grid>
     </Section>
   );
 }

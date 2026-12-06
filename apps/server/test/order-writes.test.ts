@@ -159,6 +159,7 @@ const settings: AppSettingsDto = {
   successUrl: null,
   boxCalculatorUrl: null,
   companyEmail: null,
+  whatsappNumber: null,
   emailFromName: null,
   emailFromAddress: null,
 };

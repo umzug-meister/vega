@@ -11,6 +11,8 @@ const resources: FormResources = {
     privacyUrl: null,
     boxCalculatorUrl: null,
     successUrl: null,
+    companyEmail: null,
+    whatsappNumber: null,
     boxVolume: null,
     wardrobeBoxVolume: null,
     uploadsAvailable: false,

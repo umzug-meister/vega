@@ -45,7 +45,9 @@ keine Archivierung; deren Behandlung erfolgt separat.
 
 Die V2 beginnt mit einer Auswahl zwischen schneller Kostenschätzung und
 detailliertem Angebot. Das detaillierte Angebot öffnet das bestehende lange
-Formular. Die einseitige schnelle Kostenschätzung verwendet denselben
+Formular. Im Verpackungsschritt sind die Artikel immer sichtbar; gewählte
+Mengen werden als Verpackungspositionen übermittelt. Ohne Auswahl wird kein
+Verpackungsbedarf gemeldet. Die einseitige schnelle Kostenschätzung verwendet denselben
 öffentlichen Order-POST mit dem explizit validierten Kennzeichen `schnell`.
 Sie benötigt vollständige Adressen, Stockwerke, Aufzugauswahl, Zimmerzahl,
 qualitative Möbelmenge, Kartonbereich, Termin, Vor- und Nachname, die gewählte
@@ -81,10 +83,14 @@ Freitext werden gemeinsam als Montagebeschreibung gespeichert. Leistungen verwen
 Order-Felder. Fotos und Möbellisten
 können im schnellen Formular nicht hinzugefügt werden; weitere Details sind
 als Freitext möglich. Ohne konfigurierte Erfolgs-URL zeigt die Bestätigung die
-vergebene Anfragenummer; andernfalls erfolgt die konfigurierte Weiterleitung.
+vergebene Anfragenummer prominent sowie optional Links zum Nachreichen von
+Details, Fotos oder Möbellisten per E-Mail und WhatsApp. Die Links enthalten
+eine vorbereitete Nachricht mit Anfragenummer; der Kunde entscheidet selbst
+über Versand und Anhänge. Jeder Link erscheint nur bei konfiguriertem
+Empfänger. Bei konfigurierter Erfolgs-URL erfolgt stattdessen die Weiterleitung.
 Termine und der Beginn eines Zeitraums dürfen bei öffentlichen Schnell-Anfragen
 nicht vor dem heutigen Datum in der Zeitzone Europe/Berlin liegen. Eine automatische
-Preisberechnung und das Nachreichen von Fotos per WhatsApp sind nicht freigegeben.
+Preisberechnung ist nicht freigegeben.
 
 ## Lokaler Umsetzungsstand (2026-10-09)
 
@@ -92,8 +98,9 @@ Der Loader `/customer-form/loader.js` liest die Vite-Manifestdatei und liefert
 absolute JS-/CSS-/API-Pfade aus der Server-Runtime. Das Formular verwendet einen
 eigenen Mountpoint und scoped MUI-Basisstile, kein iframe und keinen globalen
 CSS-Reset für die WordPress-Seite. Die explizite Projektion unter
-`/api/customer-form/config` enthält nur Datenschutz-/Erfolgs-/Kartonrechner-Links,
-Kartonvolumina und Verfügbarkeitsflags; Standort, Firmenempfänger,
+`/api/customer-form/config` enthält Datenschutz-/Erfolgs-/Kartonrechner-Links,
+Kartonvolumina, Verfügbarkeitsflags sowie den ausdrücklich freigegebenen
+Firmenempfänger und die öffentliche WhatsApp-Nummer; Standort,
 Absenderdaten und Providerzugänge bleiben davon ausgeschlossen.
 
 ## Ergänzung Google-Maps (2026-10-11)

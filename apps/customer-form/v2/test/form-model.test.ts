@@ -27,6 +27,8 @@ const resources: FormResources = {
     privacyUrl: "https://example.test/privacy",
     boxCalculatorUrl: null,
     successUrl: null,
+    companyEmail: null,
+    whatsappNumber: null,
     boxVolume: 0.1,
     wardrobeBoxVolume: 0.5,
     uploadsAvailable: false,
@@ -214,7 +216,6 @@ test("payload carries every active field and never sends prices or public image 
   draft.furniture["2:1"] = 2;
   draft.boxes = 5;
   draft.wardrobeBoxes = 2;
-  draft.packingRequested = true;
   draft.quantities["packaging:3"] = 5;
   draft.quantities["service:4"] = 1;
   draft.heavy = true;
@@ -245,6 +246,8 @@ test("payload carries every active field and never sends prices or public image 
   assert.equal(payload.details?.furniture.volume, 7.5);
   assert.match(payload.details!.furniture.heavyText, /120 kg/);
   assert.equal(payload.details?.extras.services.length, 2);
+  assert.equal(payload.details?.extras.packingRequested, true);
+  assert.ok(payload.details?.extras.services.some((item) => item.kind === "packaging" && item.catalogId === 3 && item.quantity === 5));
   assert.deepEqual(payload.imageClaims, [
     { id: draft.images[0]!.id, token: draft.images[0]!.token },
   ]);
@@ -258,8 +261,6 @@ test("switching off optional fields excludes stale hidden values without losing 
   draft.from.stockwerke = ["EG"];
   draft.to.floor = "2. Etage";
   draft.to.liftType = "4 Personen";
-  draft.quantities["packaging:3"] = 10;
-  draft.packingRequested = false;
   draft.heavyItems[0]!.name = "Tresor";
   draft.heavy = false;
   const payload = createPayload(draft, resources);
@@ -268,6 +269,7 @@ test("switching off optional fields excludes stale hidden values without losing 
   assert.equal("floor" in payload.to, false);
   assert.equal(payload.details!.furniture.heavyText, "");
   assert.equal(payload.details!.extras.services.length, 0);
+  assert.equal(payload.details!.extras.packingRequested, false);
   assert.equal(draft.from.kitchenWidth, "4");
 });
 test("calculator sums category-specific furniture and explicitly marks missing box configuration", () => {

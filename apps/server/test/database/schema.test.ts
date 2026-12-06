@@ -103,6 +103,7 @@ test("fresh migrations initialize only technical sequences/settings, with the co
     "successUrl",
     "boxCalculatorUrl",
     "companyEmail",
+    "whatsappNumber",
     "emailFromName",
     "emailFromAddress",
   ] as const) {

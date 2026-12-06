@@ -294,6 +294,8 @@ export interface CustomerFormConfig {
   privacyUrl: string | null;
   boxCalculatorUrl: string | null;
   successUrl: string | null;
+  companyEmail: string | null;
+  whatsappNumber: string | null;
   boxVolume: number | null;
   wardrobeBoxVolume: number | null;
   uploadsAvailable: boolean;
@@ -309,6 +311,7 @@ export interface AppSettingsDto {
   successUrl: string | null;
   boxCalculatorUrl: string | null;
   companyEmail: string | null;
+  whatsappNumber: string | null;
   emailFromName: string | null;
   emailFromAddress: string | null;
 }

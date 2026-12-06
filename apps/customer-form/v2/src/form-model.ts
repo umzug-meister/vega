@@ -80,7 +80,6 @@ export interface FormDraft {
   bulkyItems: SpecialItem[];
   heavyItems: SpecialItem[];
   expensiveItems: SpecialItem[];
-  packingRequested: boolean;
   quantities: Record<string, number>;
   furniture: Record<string, number>;
   boxes: number;
@@ -148,7 +147,6 @@ export function initialDraft(): FormDraft {
     bulkyItems: [newSpecialItem()],
     heavyItems: [newSpecialItem()],
     expensiveItems: [newSpecialItem()],
-    packingRequested: false,
     quantities: {},
     furniture: {},
     boxes: 0,
@@ -432,6 +430,16 @@ export function createPayload(
   draft: FormDraft,
   resources: FormResources,
 ): CreateOrderInput {
+  const packaging = resources.packings.flatMap((item) =>
+    (draft.quantities[`packaging:${item.id}`] ?? 0) > 0
+      ? [{
+          catalogId: item.id,
+          name: item.name,
+          kind: "packaging" as const,
+          quantity: draft.quantities[`packaging:${item.id}`]!,
+        }]
+      : [],
+  );
   return {
     customer: draft.customer,
     from: cleanAddress(draft.from, true),
@@ -486,7 +494,7 @@ export function createPayload(
           : "",
       },
       extras: {
-        packingRequested: draft.packingRequested,
+        packingRequested: packaging.length > 0,
         services: [
           ...resources.services.flatMap((item) =>
             (draft.quantities[`service:${item.id}`] ?? 0) > 0
@@ -500,20 +508,7 @@ export function createPayload(
                 ]
               : [],
           ),
-          ...(draft.packingRequested
-            ? resources.packings.flatMap((item) =>
-                (draft.quantities[`packaging:${item.id}`] ?? 0) > 0
-                  ? [
-                      {
-                        catalogId: item.id,
-                        name: item.name,
-                        kind: "packaging" as const,
-                        quantity: draft.quantities[`packaging:${item.id}`]!,
-                      },
-                    ]
-                  : [],
-              )
-            : []),
+          ...packaging,
         ],
       },
       basis: {

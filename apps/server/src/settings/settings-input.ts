@@ -3,7 +3,7 @@ import { isValidEmailAddress } from "@vega/domain";
 
 export const EMPTY_SETTINGS: AppSettingsDto = {
   revision: 0, boxCbm: null, kleiderboxCbm: null, origin: null, dataPrivacyUrl: null, successUrl: null,
-  boxCalculatorUrl: null, companyEmail: null, emailFromName: null, emailFromAddress: null,
+  boxCalculatorUrl: null, companyEmail: null, whatsappNumber: null, emailFromName: null, emailFromAddress: null,
 };
 
 export function validateSettings(value: unknown): { ok: true; value: AppSettingsDto } | { ok: false; issues: Array<{ field: string; message: string }> } {
@@ -22,7 +22,7 @@ export function validateSettings(value: unknown): { ok: true; value: AppSettings
       issues.push({ field: key, message: "Das Volumen muss größer als 0 und höchstens 10 m³ sein (maximal vier Nachkommastellen)." });
     } else result[key] = number;
   }
-  for (const key of ["origin", "dataPrivacyUrl", "successUrl", "boxCalculatorUrl", "companyEmail", "emailFromName", "emailFromAddress"] as const) {
+  for (const key of ["origin", "dataPrivacyUrl", "successUrl", "boxCalculatorUrl", "companyEmail", "whatsappNumber", "emailFromName", "emailFromAddress"] as const) {
     const text = raw[key];
     if (text === null || text === "") { result[key] = null; continue; }
     if (typeof text !== "string") { issues.push({ field: key, message: "Ungültiger Textwert." }); continue; }
@@ -44,6 +44,10 @@ export function validateSettings(value: unknown): { ok: true; value: AppSettings
     }
     if ((key === "companyEmail" || key === "emailFromAddress") && !isValidEmailAddress(trimmed)) {
       issues.push({ field: key, message: "Bitte geben Sie eine gültige E-Mail-Adresse ein." });
+      continue;
+    }
+    if (key === "whatsappNumber" && !/^\+[1-9][0-9]{6,14}$/u.test(trimmed)) {
+      issues.push({ field: key, message: "Bitte geben Sie die WhatsApp-Nummer mit internationaler Vorwahl ein, z. B. +491234567890." });
       continue;
     }
     result[key] = trimmed;

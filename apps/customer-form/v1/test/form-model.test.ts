@@ -24,6 +24,8 @@ const resources: FormResources = {
     privacyUrl: "https://example.test/privacy",
     boxCalculatorUrl: null,
     successUrl: null,
+    companyEmail: null,
+    whatsappNumber: null,
     boxVolume: 0.1,
     wardrobeBoxVolume: 0.5,
     uploadsAvailable: false,
