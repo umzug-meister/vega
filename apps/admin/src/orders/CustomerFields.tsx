@@ -1,4 +1,4 @@
-import { MailOutlined } from "@mui/icons-material";
+import { MailOutlined, WhatsApp } from "@mui/icons-material";
 import {
   IconButton,
   InputAdornment,
@@ -10,6 +10,7 @@ import {
 } from "@mui/material";
 import { useOrderEmailActions } from "../email/order-email-actions.js";
 import type { OrderFormValue } from "./order-form-types.js";
+import { whatsAppNumber } from "./whatsapp-phone.js";
 
 interface CustomerFieldsProps {
   value: OrderFormValue["customer"];
@@ -21,6 +22,7 @@ export function CustomerFields({ value, onChange }: CustomerFieldsProps) {
   // The server builds the draft from the saved order, so the shortcut is only
   // usable while the editor has no unsaved changes.
   const emailDisabled = !emailActions || emailActions.disabled;
+  const whatsapp = whatsAppNumber(value.phone);
   return (
     <Stack spacing={1.5}>
       <Typography component="h2" variant="h6">Kundendaten</Typography>
@@ -96,7 +98,39 @@ export function CustomerFields({ value, onChange }: CustomerFieldsProps) {
         value={value.phone}
         onChange={(event) => onChange({ phone: event.target.value })}
         autoComplete="tel"
-        slotProps={{ htmlInput: { maxLength: 64 } }}
+        slotProps={{
+          htmlInput: { maxLength: 64 },
+          input: {
+            endAdornment: (
+              <InputAdornment position="end">
+                <Tooltip
+                  title={
+                    whatsapp
+                      ? "WhatsApp-Chat öffnen"
+                      : "Keine gültige Telefonnummer für WhatsApp"
+                  }
+                >
+                  <span>
+                    <IconButton
+                      size="small"
+                      edge="end"
+                      aria-label="WhatsApp-Chat öffnen"
+                      component="a"
+                      target="_blank"
+                      rel="noreferrer"
+                      disabled={!whatsapp}
+                      {...(whatsapp
+                        ? { href: `https://wa.me/${whatsapp.digits}` }
+                        : {})}
+                    >
+                      <WhatsApp fontSize="small" />
+                    </IconButton>
+                  </span>
+                </Tooltip>
+              </InputAdornment>
+            ),
+          },
+        }}
       />
     </Stack>
   );

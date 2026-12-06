@@ -167,12 +167,11 @@ export function FurnitureTab({
         <AdminCard variant="outlined">
           <Stack spacing={1}>
             <Typography component="h2" variant="h6">Angaben aus der schnellen Anfrage</Typography>
-            <Typography>Umzugsmenge: {value.details.quick.furnitureAmount}</Typography>
-            <Typography>Geschätzte Kartonanzahl: {value.details.quick.boxRange}</Typography>
-            <Typography>Aufzug beim Auszug: {value.details.quick.fromLift ? "Ja" : "Nein"}</Typography>
-            <Typography>Aufzug beim Einzug: {value.details.quick.toLift ? "Ja" : "Nein"}</Typography>
-            {value.details.quick.assemblyDetails && <Typography sx={{ whiteSpace: "pre-wrap" }}>Montage: {value.details.quick.assemblyDetails}</Typography>}
-            {furniture.ownItems && <Typography sx={{ whiteSpace: "pre-wrap" }}>Möbelliste: {furniture.ownItems}</Typography>}
+            <Box component="ul" sx={{ m: 0, pl: 2.5 }}>
+              <Typography component="li">Umzugsmenge: {value.details.quick.furnitureAmount}</Typography>
+              <Typography component="li">Geschätzte Kartonanzahl: {value.details.quick.boxRange}</Typography>
+              {furniture.ownItems && <Typography component="li" sx={{ whiteSpace: "pre-wrap" }}>Möbelliste: {furniture.ownItems}</Typography>}
+            </Box>
           </Stack>
         </AdminCard>
       )}
@@ -315,6 +314,21 @@ export function FurnitureTab({
                 }
                 label="Aufbau erwünscht?"
               />
+              {value.details.quick?.assemblyDetails && (
+                <Box>
+                  <Typography>Montage:</Typography>
+                  <Box component="ul" sx={{ m: 0, pl: 2.5 }}>
+                    {value.details.quick.assemblyDetails
+                      .split("\n")
+                      .filter((line) => line.trim())
+                      .map((line, index) => (
+                        <Typography component="li" key={`${index}-${line}`}>
+                          {line}
+                        </Typography>
+                      ))}
+                  </Box>
+                </Box>
+              )}
             </Stack>
           </AdminCard>
         </Grid>
