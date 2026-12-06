@@ -23,76 +23,63 @@ import {
   Info,
   NumberInput,
   Section,
-  SwitchField,
 } from "./components.js";
 import { calculateVolume } from "./form-model.js";
 import type { StepProps } from "./MovingSteps.js";
 import type { ReactNode } from "react";
-import { PackingCard } from "./PackingCard.js";
+import { PackingCard, packingGridSx } from "./PackingCard.js";
 
 export function Packaging({ draft, setDraft, resources }: StepProps) {
   return (
-    <Section title="Verpackung benötigt?">
-      <SwitchField
-        label="Möchten Sie Verpackung bei uns kaufen?"
-        value={draft.packingRequested}
-        onChange={(packingRequested) =>
-          setDraft((current) => ({ ...current, packingRequested }))
-        }
-      />
-      {draft.packingRequested && (
-        <Grid container spacing={4} sx={{ alignItems: "stretch" }}>
-          {resources.packings.map((packing) => {
-            const key = `packaging:${packing.id}`;
-            const quantity = draft.quantities[key] ?? 0;
-            return (
-              <Grid key={packing.id} size={12}>
-                <PackingCard
-                  name={packing.name}
-                  price={packing.price}
-                  description={packing.description}
-                  media={packing.media}
-                  quantity={
-                    <Field
-                      label="Anzahl"
-                      fullWidth={false}
-                      type="number"
-                      value={quantity || ""}
-                      slotProps={{
-                        htmlInput: { min: 0 },
-                        input: {
-                          endAdornment:
-                            quantity > 0 ? (
-                              <CheckOutlined color="primary" />
-                            ) : (
-                              <ShoppingCartCheckoutOutlined color="disabled" />
-                            ),
-                        },
-                      }}
-                      onChange={(event) =>
-                        setDraft((current) => ({
-                          ...current,
-                          quantities: {
-                            ...current.quantities,
-                            [key]: Math.max(0, Number(event.target.value)),
-                          },
-                        }))
-                      }
-                    />
+    <Section title="Verpackungsmaterial">
+      <Box sx={packingGridSx}>
+        {resources.packings.map((packing) => {
+          const key = `packaging:${packing.id}`;
+          const quantity = draft.quantities[key] ?? 0;
+          return (
+            <PackingCard
+              key={packing.id}
+              name={packing.name}
+              price={packing.price}
+              description={packing.description}
+              media={packing.media}
+              quantity={
+                <Field
+                  label="Anzahl"
+                  fullWidth={false}
+                  type="number"
+                  value={quantity || ""}
+                  slotProps={{
+                    htmlInput: { min: 0 },
+                    input: {
+                      endAdornment:
+                        quantity > 0 ? (
+                          <CheckOutlined color="primary" />
+                        ) : (
+                          <ShoppingCartCheckoutOutlined color="disabled" />
+                        ),
+                    },
+                  }}
+                  onChange={(event) =>
+                    setDraft((current) => ({
+                      ...current,
+                      quantities: {
+                        ...current.quantities,
+                        [key]: Math.max(0, Number(event.target.value)),
+                      },
+                    }))
                   }
                 />
-              </Grid>
-            );
-          })}
-          {!resources.packings.length && (
-            <Grid size={12}>
-              <Typography color="text.secondary">
-                Derzeit ist kein Verpackungsmaterial hinterlegt.
-              </Typography>
-            </Grid>
-          )}
-        </Grid>
-      )}
+              }
+            />
+          );
+        })}
+        {!resources.packings.length && (
+          <Typography color="text.secondary">
+            Derzeit ist kein Verpackungsmaterial hinterlegt.
+          </Typography>
+        )}
+      </Box>
     </Section>
   );
 }
@@ -109,7 +96,7 @@ export function FurnitureCalculator({ draft, setDraft, resources }: StepProps) {
   return (
     <Column gap={4}>
       <Column>
-        <Heading>Kartons</Heading>
+        <Heading level={4}>Kartons</Heading>
         <Grid container spacing={4} sx={{ alignItems: "flex-end" }}>
           <Grid size={12}>
             <Info>
@@ -160,7 +147,7 @@ export function FurnitureCalculator({ draft, setDraft, resources }: StepProps) {
         if (!furniture.length) return null;
         return (
           <Column key={category.id}>
-            <Heading>{category.name}</Heading>
+            <Heading level={4}>{category.name}</Heading>
             <Grid container spacing={4} sx={{ alignItems: "flex-end" }}>
               {furniture.map((item) => {
                 const key = `${item.id}:${category.id}`;
@@ -219,18 +206,18 @@ export function RequestStep({
   imagesBusy: boolean;
 }) {
   return (
-    <Section title="Auftrag absenden">
+    <Section title="Anfrage absenden">
       <Column>
         <Info>
-          Damit wir Ihnen ein passendes Angebot machen können, brauchen wir noch
-          ein paar Informationen zu Ihren Möbeln. Laden Sie Bilder hoch oder
-          berechnen Sie Ihr Umzugsvolumen.
+          Damit wir Ihnen ein passendes Angebot machen können, helfen uns
+          Angaben zu Ihren Möbeln. Laden Sie Bilder hoch, berechnen Sie Ihr
+          Umzugsvolumen oder beschreiben Sie Ihr Umzugsgut in der Nachricht.
         </Info>
       </Column>
       <Box>
         <Accordion>
           <AccordionSummary expandIcon={<ExpandMoreOutlined />}>
-            <Typography variant="h6" color="primary">
+            <Typography component="span" variant="h6" color="primary">
               Bilder anhängen
             </Typography>
           </AccordionSummary>
@@ -245,7 +232,7 @@ export function RequestStep({
         </Accordion>
         <Accordion>
           <AccordionSummary expandIcon={<ExpandMoreOutlined />}>
-            <Typography variant="h6" color="primary">
+            <Typography component="span" variant="h6" color="primary">
               Umzugsvolumen berechnen
             </Typography>
           </AccordionSummary>

@@ -80,7 +80,6 @@ export interface FormDraft {
   bulkyItems: SpecialItem[];
   heavyItems: SpecialItem[];
   expensiveItems: SpecialItem[];
-  packingRequested: boolean;
   quantities: Record<string, number>;
   furniture: Record<string, number>;
   boxes: number;
@@ -121,6 +120,8 @@ const newAddress = (): AddressDraft => ({
   parkingSlot: false,
   demontage: false,
   montage: false,
+  disposalRequested: false,
+  disposalDetails: "",
   stockwerke: [],
 });
 export function initialDraft(): FormDraft {
@@ -146,7 +147,6 @@ export function initialDraft(): FormDraft {
     bulkyItems: [newSpecialItem()],
     heavyItems: [newSpecialItem()],
     expensiveItems: [newSpecialItem()],
-    packingRequested: false,
     quantities: {},
     furniture: {},
     boxes: 0,
@@ -156,6 +156,44 @@ export function initialDraft(): FormDraft {
     images: [],
   };
 }
+
+function syncChangedFields<T>(
+  previous: T,
+  next: T,
+  target: T,
+  fields: readonly (keyof T)[],
+): T {
+  let result = target;
+  for (const field of fields) {
+    if (!Object.is(previous[field], next[field])) {
+      if (result === target) result = { ...target };
+      result[field] = next[field];
+    }
+  }
+  return result;
+}
+
+export function syncCommonDraftChanges(previous: FormDraft, next: FormDraft, target: FormDraft): FormDraft {
+  const commonAddressFields = [
+    "street", "postalCode", "city", "floor", "liftType",
+  ] as const;
+  return {
+    ...syncChangedFields(previous, next, target, [
+      "dateFixed", "movingDate", "dateFrom", "dateTo", "note", "privacyAccepted",
+    ]),
+    customer: syncChangedFields(previous.customer, next.customer, target.customer, [
+      "salutation", "firstName", "lastName", "email", "phone",
+    ]),
+    from: syncChangedFields(previous.from, next.from, target.from, [
+      ...commonAddressFields, "roomsNumber", "demontage", "packservice",
+      "disposalRequested", "disposalDetails", "kitchenWidth", "bedNumber", "wardrobeWidth",
+    ]),
+    to: syncChangedFields(previous.to, next.to, target.to, [
+      ...commonAddressFields, "montage",
+    ]),
+  };
+}
+
 export function suggestVisit(draft: FormDraft) {
   return draft.from.movementObject === "Haus";
 }
@@ -220,21 +258,61 @@ export function validateStep(draft: FormDraft, step: number): string | null {
     if (
       step === 1 &&
       (!Number.isFinite(Number(address.roomsNumber)) ||
-        Number(address.roomsNumber) <= 0)
+        Number(address.roomsNumber) <= 0 ||
+        Number(address.roomsNumber) > 100)
     )
-      return "Bitte geben Sie eine gültige Anzahl der Zimmer ein.";
-    for (const key of [
-      "kitchenWidth",
-      "wardrobeWidth",
-      "bedNumber",
-      "roomsToRelocate",
-    ] as const) {
+      return "Bitte geben Sie eine Anzahl der Zimmer zwischen 1 und 100 ein.";
+    for (const key of visibleNumberFields(address, step)) {
       if (
         address[key] &&
         (!Number.isFinite(Number(address[key])) || Number(address[key]) < 0)
       )
         return "Bitte geben Sie eine gültige positive Zahl ein.";
     }
+    if (step === 1) {
+      for (const key of ["bulky", "heavy", "expensive"] as const) {
+        const message = draft[key]
+          ? specialItemsError(draft[`${key}Items`])
+          : null;
+        if (message) return message;
+      }
+    }
+  }
+  return null;
+}
+
+// Hidden inputs keep their draft value but must not block navigation.
+function visibleNumberFields(address: AddressDraft, step: number) {
+  return [
+    ...(step === 1 && address.demontage
+      ? (["kitchenWidth", "wardrobeWidth", "bedNumber"] as const)
+      : []),
+    ...(step === 1 ? (["roomsToRelocate"] as const) : []),
+  ];
+}
+
+const specialItemDetails = ["width", "depth", "height", "weight"] as const;
+
+export function specialItemsError(items: SpecialItem[]): string | null {
+  for (const item of items) {
+    const details = specialItemDetails.filter((key) => item[key].trim());
+    if (!item.name.trim()) {
+      if (details.length)
+        return "Bitte geben Sie für jeden besonderen Gegenstand eine Bezeichnung an.";
+      continue;
+    }
+    if (
+      !/^\d+$/u.test(item.quantity.trim()) ||
+      Number(item.quantity) < 1
+    )
+      return "Bitte geben Sie für jeden besonderen Gegenstand eine gültige Anzahl an.";
+    if (
+      details.some(
+        (key) =>
+          !Number.isFinite(Number(item[key])) || Number(item[key]) <= 0,
+      )
+    )
+      return "Bitte geben Sie gültige Maße und Gewichte für besondere Gegenstände an.";
   }
   return null;
 }
@@ -250,6 +328,9 @@ export function validationFieldLabel(
   if (message.includes("Telefon")) return "Telefon";
   if (message.includes("Straße und Hausnummer")) return "Straße und Hausnummer";
   if (message.includes("Anzahl der Zimmer")) return "Anzahl der Zimmer";
+  if (message.includes("Bezeichnung")) return "Bezeichnung";
+  if (message.includes("besonderen Gegenstand eine gültige Anzahl"))
+    return "Anzahl";
 
   if (step === 0 && message.includes("Umzugstermin")) {
     if (message.includes("späteste")) return "spätester Umzugstermin";
@@ -275,12 +356,15 @@ export function validationFieldLabel(
   if (step === 1 || step === 2) {
     const address = step === 1 ? draft.from : draft.to;
     if (message.includes("positive Zahl")) {
-      const numericFields = [
-        ["kitchenWidth", "Küchenbreite"],
-        ["wardrobeWidth", "Gesamtbreite der Schränke"],
-        ["bedNumber", "Betten"],
-        ["roomsToRelocate", "Anzahl der Zimmer zum Umziehen"],
-      ] as const;
+      const labels = {
+        kitchenWidth: "Küchenbreite",
+        wardrobeWidth: "Gesamtbreite der Schränke",
+        bedNumber: "Betten",
+        roomsToRelocate: "Anzahl der Zimmer zum Umziehen",
+      } as const;
+      const numericFields = visibleNumberFields(address, step).map(
+        (key) => [key, labels[key]] as const,
+      );
       return (
         numericFields.find(
           ([key]) =>
@@ -321,6 +405,15 @@ export function calculateVolume(
   );
 }
 
+// Without any calculator input the volume is unknown, not zero.
+function hasVolumeInput(draft: FormDraft) {
+  return (
+    draft.boxes > 0 ||
+    draft.wardrobeBoxes > 0 ||
+    Object.values(draft.furniture).some((quantity) => quantity > 0)
+  );
+}
+
 function cleanAddress(
   address: AddressDraft,
   departure: boolean,
@@ -333,10 +426,14 @@ function cleanAddress(
     floor,
     liftType,
     stockwerke,
+    disposalRequested,
+    disposalDetails,
     ...rest
   } = address;
   return {
     ...rest,
+    ...(departure ? { disposalRequested: Boolean(disposalRequested) } : {}),
+    ...(departure && disposalRequested ? { disposalDetails: disposalDetails ?? "" } : {}),
     ...(address.movementObject === "Haus"
       ? { stockwerke: stockwerke ?? [] }
       : {
@@ -353,16 +450,17 @@ function cleanAddress(
       : {}),
   };
 }
-function specialText(
+export function specialText(
   items: SpecialItem[],
   dimensions: boolean,
   weight: boolean,
 ) {
+  const value = (input: string) => input.trim() || "?";
   return items
     .filter((item) => item.name.trim())
     .map(
       (item) =>
-        `${item.quantity || 1} × ${item.name}${dimensions ? ` (${item.width || 0} × ${item.depth || 0} × ${item.height || 0} cm)` : ""}${weight ? `, ${item.weight || 0} kg` : ""}`,
+        `${item.quantity.trim() || 1} × ${item.name.trim()}${dimensions ? ` (${value(item.width)} × ${value(item.depth)} × ${value(item.height)} cm)` : ""}${weight ? `, ${value(item.weight)} kg` : ""}`,
     )
     .join("\n");
 }
@@ -370,6 +468,16 @@ export function createPayload(
   draft: FormDraft,
   resources: FormResources,
 ): CreateOrderInput {
+  const packaging = resources.packings.flatMap((item) =>
+    (draft.quantities[`packaging:${item.id}`] ?? 0) > 0
+      ? [{
+          catalogId: item.id,
+          name: item.name,
+          kind: "packaging" as const,
+          quantity: draft.quantities[`packaging:${item.id}`]!,
+        }]
+      : [],
+  );
   return {
     customer: draft.customer,
     from: cleanAddress(draft.from, true),
@@ -390,7 +498,9 @@ export function createPayload(
       distanceKm: 0,
       furniture: {
         volume: calculateVolume(draft, resources) ?? 0,
-        volumeComplete: calculateVolume(draft, resources) !== null,
+        volumeComplete:
+          calculateVolume(draft, resources) !== null &&
+          hasVolumeInput(draft),
         boxes: draft.boxes,
         wardrobeBoxes: draft.wardrobeBoxes,
         ownItems: "",
@@ -422,7 +532,7 @@ export function createPayload(
           : "",
       },
       extras: {
-        packingRequested: draft.packingRequested,
+        packingRequested: packaging.length > 0,
         services: [
           ...resources.services.flatMap((item) =>
             (draft.quantities[`service:${item.id}`] ?? 0) > 0
@@ -436,20 +546,7 @@ export function createPayload(
                 ]
               : [],
           ),
-          ...(draft.packingRequested
-            ? resources.packings.flatMap((item) =>
-                (draft.quantities[`packaging:${item.id}`] ?? 0) > 0
-                  ? [
-                      {
-                        catalogId: item.id,
-                        name: item.name,
-                        kind: "packaging" as const,
-                        quantity: draft.quantities[`packaging:${item.id}`]!,
-                      },
-                    ]
-                  : [],
-              )
-            : []),
+          ...packaging,
         ],
       },
       basis: {

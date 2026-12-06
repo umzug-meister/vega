@@ -95,9 +95,11 @@ export function createOrderRouter(auth: AuthInstance, config: AppConfig) {
         return;
       }
 
+      const quick = !session && req.body?.orderSource === "schnell";
       const validation = validateOrderCreateInput(req.body, {
         allowStaffPricing: session !== null,
         allowIncomplete: session !== null,
+        allowMissingPhone: quick,
       });
       if (!validation.ok) {
         res.status(400).json({
@@ -124,7 +126,7 @@ export function createOrderRouter(auth: AuthInstance, config: AppConfig) {
             });
           return;
         }
-        const issues = validateCustomerFormInput(input);
+        const issues = validateCustomerFormInput(input, { quick });
         if (issues.length) {
           res
             .status(400)
@@ -154,7 +156,7 @@ export function createOrderRouter(auth: AuthInstance, config: AppConfig) {
             ...validation.value,
             orderSource: validation.value.orderSource ?? "individuelle",
           }
-        : { ...validation.value, orderSource: "umzugruckzuck.de" as const };
+        : { ...validation.value, orderSource: quick ? "schnell" as const : "umzugruckzuck.de" as const };
       const created = await createOrder(
         orderInput,
         session ? "admin" : "public",

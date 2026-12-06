@@ -37,6 +37,11 @@ export function CustomerTab({ value, update }: CustomerTabProps) {
             update({ customer: { ...value.customer, ...customer } })
           }
         />
+        {value.details.quick?.contactMethod && (
+          <Typography sx={{ mt: 2 }}>
+            Kontakt bevorzugt: {value.details.quick.contactMethod === "email" ? "E-Mail" : "WhatsApp"}
+          </Typography>
+        )}
       </AdminCard>
       <AdminCard variant="outlined" sx={{ minWidth: 0 }}>
         <Stack spacing={3}>
@@ -94,6 +99,7 @@ export function CustomerTab({ value, update }: CustomerTabProps) {
               <MenuItem value="individuelle">individuelle</MenuItem>
               <MenuItem value="check24">CHECK24</MenuItem>
               <MenuItem value="umzugruckzuck.de">umzugruckzuck.de</MenuItem>
+              <MenuItem value="schnell">schnell</MenuItem>
               {value.orderSource === "umzugruckzuck24.de" && (
                 <MenuItem value="umzugruckzuck24.de">umzugruckzuck24.de</MenuItem>
               )}

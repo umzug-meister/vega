@@ -11,6 +11,8 @@ const resources: FormResources = {
     privacyUrl: null,
     boxCalculatorUrl: null,
     successUrl: null,
+    companyEmail: null,
+    whatsappNumber: null,
     boxVolume: null,
     wardrobeBoxVolume: null,
     uploadsAvailable: false,
@@ -36,7 +38,6 @@ const resources: FormResources = {
 
 test("customer packaging renders formatted catalog descriptions", async () => {
   const draft = initialDraft();
-  draft.packingRequested = true;
   const app = await mount(
     createElement(Packaging, {
       draft,
@@ -65,8 +66,21 @@ test("customer packaging renders formatted catalog descriptions", async () => {
     assert.equal(cardStyle.maxWidth, "900px");
     assert.equal(cardStyle.marginLeft, "auto");
     assert.equal(cardStyle.marginRight, "auto");
-    assert.equal(cardStyle.alignSelf, "center");
+    assert.equal(cardStyle.alignSelf, "stretch");
+    const quantity = card.querySelector('input[type="number"]')?.closest(".MuiTextField-root")?.parentElement;
+    assert.ok(quantity);
+    assert.equal(app.window.getComputedStyle(quantity).marginTop, "auto");
+    const price = [...card.querySelectorAll("h5")].find((item) => item.textContent?.includes("4,00"));
+    const description = card.querySelector("strong");
+    assert.ok(price);
+    assert.ok(description);
+    const taxNote = [...quantity.querySelectorAll("span")].find((item) => item.textContent === "inkl. MwSt");
+    assert.ok(taxNote);
+    assert.ok(description.compareDocumentPosition(taxNote) & app.window.Node.DOCUMENT_POSITION_FOLLOWING);
+    assert.ok(taxNote.compareDocumentPosition(price) & app.window.Node.DOCUMENT_POSITION_FOLLOWING);
+    assert.ok(price.compareDocumentPosition(quantity.querySelector("input")!) & app.window.Node.DOCUMENT_POSITION_FOLLOWING);
     assert.ok(app.container.textContent?.includes("Transportiert Kleidung"));
+    assert.ok(!app.container.textContent?.includes("Möchten Sie Verpackung bei uns kaufen?"));
   } finally {
     await app.cleanup();
   }
@@ -108,7 +122,7 @@ test("packing cards wrap names and make wide descriptions keyboard-scrollable", 
 
 test("customer packaging quantities remain editable", async () => {
   function Form() {
-    const [draft, setDraft] = useState(() => ({ ...initialDraft(), packingRequested: true }));
+    const [draft, setDraft] = useState(initialDraft);
     return createElement(Packaging, { draft, setDraft, resources });
   }
   const app = await mount(createElement(Form));

@@ -14,6 +14,7 @@ import {
   FormControlLabel,
   FormLabel,
   IconButton,
+  InputAdornment,
   Radio,
   RadioGroup,
   TextField,
@@ -26,10 +27,23 @@ import AddOutlined from "@mui/icons-material/AddOutlined";
 import RemoveOutlined from "@mui/icons-material/RemoveOutlined";
 import InfoOutlined from "@mui/icons-material/InfoOutlined";
 import type { ReactNode } from "react";
+import type { AddressDraft } from "./form-model.js";
 
 const LazyDateField = lazy(() =>
   import("./DateField.js").then((module) => ({ default: module.DateField })),
 );
+
+export const quickFollowUpSx = { width: "100%", boxSizing: "border-box" } as const;
+export const visuallyHiddenSx = {
+  position: "absolute",
+  width: "1px",
+  height: "1px",
+  p: 0,
+  m: "-1px",
+  overflow: "hidden",
+  clipPath: "inset(50%)",
+  whiteSpace: "nowrap",
+} as const;
 
 const ValidationFieldContext = createContext<{
   label: string | null;
@@ -69,25 +83,40 @@ export function Column({
 }
 export function Section({
   title,
+  hideTitle = false,
   children,
-}: PropsWithChildren<{ title?: string }>) {
+}: PropsWithChildren<{ title?: string; hideTitle?: boolean }>) {
   return (
     <Column gap={4}>
       {title && (
         <>
-          <Typography variant="h4" color="primary" align="center">
+          <Typography
+            component="h2"
+            variant="h4"
+            color="primary"
+            align="center"
+            tabIndex={-1}
+            data-step-heading=""
+            sx={{
+              "&:focus:not(:focus-visible)": { outline: "none" },
+              ...(hideTitle ? visuallyHiddenSx : {}),
+            }}
+          >
             {title}
           </Typography>
-          <Divider />
+          {!hideTitle && <Divider />}
         </>
       )}
       {children}
     </Column>
   );
 }
-export function Heading({ children }: PropsWithChildren) {
+export function Heading({
+  children,
+  level = 3,
+}: PropsWithChildren<{ level?: 3 | 4 }>) {
   return (
-    <Typography variant="h5" align="right" color="primary">
+    <Typography component={`h${level}`} variant="h5" align="right" color="primary">
       {children}
     </Typography>
   );
@@ -99,6 +128,44 @@ export function Info({ children }: PropsWithChildren) {
         {children}
       </Typography>
     </Alert>
+  );
+}
+export function DismantlingFields({
+  address,
+  update,
+  showKitchenNotice = true,
+}: {
+  address: AddressDraft;
+  update: (patch: Partial<AddressDraft>) => void;
+  showKitchenNotice?: boolean;
+}) {
+  const number = (
+    key: "kitchenWidth" | "bedNumber" | "wardrobeWidth",
+    label: string,
+    unit: string,
+    helperText: string,
+  ) => (
+    <Field
+      label={label}
+      type="number"
+      value={address[key]}
+      helperText={helperText}
+      slotProps={{
+        htmlInput: { min: 0 },
+        input: { endAdornment: <InputAdornment position="end">{unit}</InputAdornment> },
+      }}
+      onChange={(event) => update({ [key]: event.target.value })}
+    />
+  );
+  return (
+    <Column>
+      <Column>
+        {showKitchenNotice && <Info>Ein abschließender Aufbau der Küche ist zurzeit leider nicht möglich.</Info>}
+        {number("kitchenWidth", "Küchenbreite", "Meter", "Breite der Küchenzeile zum Abbauen")}
+      </Column>
+      {number("bedNumber", "Betten", "Stück", "Anzahl der Betten zum Abbauen")}
+      {number("wardrobeWidth", "Gesamtbreite der Schränke", "Meter", "Breite aller Schränke zum Abbauen")}
+    </Column>
   );
 }
 export function Field(props: TextFieldProps) {
@@ -129,11 +196,15 @@ export function SwitchField({
   value,
   onChange,
   labels,
+  required = false,
+  compact = false,
 }: {
   label: ReactNode;
-  value: boolean;
+  value: boolean | null;
   onChange: (value: boolean) => void;
   labels?: { true: string; false: string };
+  required?: boolean;
+  compact?: boolean;
 }) {
   const id = useId();
   const narrow = useMediaQuery(useTheme().breakpoints.down("md"));
@@ -142,27 +213,33 @@ export function SwitchField({
       sx={{
         width: "100%",
         display: "flex",
-        flexDirection: "row",
-        justifyContent: "space-between",
-        alignItems: "center",
+        flexDirection: compact ? "column" : "row",
+        justifyContent: compact ? "flex-start" : "space-between",
+        alignItems: compact ? "flex-start" : "center",
+        ...(compact ? { rowGap: 1 } : {}),
       }}
     >
-      <FormLabel id={id}>{label}</FormLabel>
+      <FormLabel id={id} required={required}>{label}</FormLabel>
       <RadioGroup
         aria-labelledby={id}
-        row={!narrow}
-        sx={{ pl: 3, gap: 2 }}
+        aria-required={required || undefined}
+        row={compact || !narrow}
+        sx={{
+          pl: compact ? 0 : 3,
+          gap: compact ? 3 : 2,
+          ...(compact ? { "& .MuiFormControlLabel-root": { minHeight: 48, minWidth: 48 } } : {}),
+        }}
         value={String(value)}
         onChange={(event) => onChange(event.target.value === "true")}
       >
         <FormControlLabel
-          labelPlacement="start"
+          labelPlacement={compact ? "end" : "start"}
           value="true"
           control={<Radio />}
           label={labels?.true ?? "Ja"}
         />
         <FormControlLabel
-          labelPlacement="start"
+          labelPlacement={compact ? "end" : "start"}
           value="false"
           control={<Radio />}
           label={labels?.false ?? "Nein"}
@@ -176,11 +253,13 @@ export function DateField({
   value,
   onChange,
   min,
+  today,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
   min?: string;
+  today?: string;
 }) {
   return (
     <Suspense
@@ -199,6 +278,7 @@ export function DateField({
         value={value}
         onChange={onChange}
         {...(min ? { min } : {})}
+        {...(today ? { today } : {})}
       />
     </Suspense>
   );

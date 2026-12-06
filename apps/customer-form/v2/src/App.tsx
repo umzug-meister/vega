@@ -5,11 +5,15 @@ import {
   useEffect,
   useRef,
   useState,
+  type Dispatch,
+  type SetStateAction,
 } from "react";
+import { berlinCalendarDate } from "@vega/domain";
 import {
   Alert,
   Box,
   Button,
+  Chip,
   CircularProgress,
   ScopedCssBaseline,
   Snackbar,
@@ -17,23 +21,33 @@ import {
   StepLabel,
   Stepper,
   ThemeProvider,
+  Typography,
   useMediaQuery,
 } from "@mui/material";
-import { theme } from "./theme.js";
-import { Column } from "./components.js";
+import BoltOutlined from "@mui/icons-material/BoltOutlined";
+import HomeWorkOutlined from "@mui/icons-material/HomeWorkOutlined";
+import ArrowForward from "@mui/icons-material/ArrowForward";
+import { lighten } from "@mui/material/styles";
+import { quickTheme, theme } from "./theme.js";
+import { Column, visuallyHiddenSx } from "./components.js";
 import {
   createPayload,
   initialDraft,
+  syncCommonDraftChanges,
   paths,
   steps,
   validateStep,
   validationFieldLabel,
   type FormResources,
+  type FormDraft,
   type ImageDraft,
 } from "./form-model.js";
 import { loadResources, request } from "./api.js";
 import { Contact } from "./ContactStep.js";
+import { QuickForm } from "./QuickForm.js";
 import { ValidationFieldProvider } from "./components.js";
+
+declare const __VEGA_SKIP_STEP_VALIDATION__: boolean;
 
 const Packaging = lazy(() =>
   import("./FinalSteps.js").then((module) => ({ default: module.Packaging })),
@@ -54,7 +68,147 @@ const ImageUploader = lazy(() =>
 );
 
 export function App() {
-  const [draft, setDraft] = useState(initialDraft);
+  const [selection, setSelection] = useState<"quick" | "detailed" | null>(null);
+  const [drafts, setDrafts] = useState(() => {
+    const today = berlinCalendarDate();
+    return {
+      detailed: initialDraft(),
+      quick: { ...initialDraft(), movingDate: today, dateFrom: today, dateTo: today, heavyItems: [] },
+    };
+  });
+  const updateDraft = useCallback((form: "quick" | "detailed", update: SetStateAction<FormDraft>) => {
+    setDrafts((current) => {
+      const previous = current[form];
+      const next = typeof update === "function" ? update(previous) : update;
+      const other = form === "quick" ? "detailed" : "quick";
+      return { ...current, [form]: next, [other]: syncCommonDraftChanges(previous, next, current[other]) };
+    });
+  }, []);
+  const setQuickDraft = useCallback<Dispatch<SetStateAction<FormDraft>>>((update) => updateDraft("quick", update), [updateDraft]);
+  const setDetailedDraft = useCallback<Dispatch<SetStateAction<FormDraft>>>((update) => updateDraft("detailed", update), [updateDraft]);
+  const [detailedVisited, setDetailedVisited] = useState(false);
+  const [quickVisited, setQuickVisited] = useState(false);
+  const selectionHeading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if ((detailedVisited || quickVisited) && selection === null) {
+      selectionHeading.current?.focus({ preventScroll: true });
+      selectionHeading.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }, [detailedVisited, quickVisited, selection]);
+
+  return (
+    <>
+    {selection === null && (
+    <ThemeProvider theme={theme}>
+      <ScopedCssBaseline
+        className="vega-customer-form"
+        sx={{ fontFamily: theme.typography.fontFamily, fontSizeAdjust: "from-font" }}
+      >
+        <Box sx={{ maxWidth: 900, mx: "auto", px: 2, py: { xs: 4, sm: 7 } }}>
+          <Box sx={{ textAlign: "center", mb: 5 }}>
+            <Typography component="h1" variant="h4" ref={selectionHeading} tabIndex={-1} sx={{ mb: 1.5, color: "#034732" }}>
+              Wie möchten Sie Ihren Umzug planen?
+            </Typography>
+            <Typography color="text.secondary">
+              Wählen Sie die passende Option für Ihren Umzug.
+            </Typography>
+          </Box>
+          <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "repeat(2, minmax(0, 1fr))" }, gap: 2 }}>
+            {[
+              {
+                id: "quick" as const,
+                title: "Schnelle Kostenschätzung",
+                description: "Für 1-2 Personen, 1-3 Zimmer und eine kleine bis durchschnittliche Umzugsmenge.",
+                duration: "ca. 3-7 Minuten",
+                icon: <BoltOutlined fontSize="large" />,
+              },
+              {
+                id: "detailed" as const,
+                title: "Detailliertes Angebot",
+                description: "Empfohlen ab 4 Zimmern, für größere Haushalte und komplette Einfamilienhäuser.",
+                duration: "ca. 10-20 Minuten",
+                icon: <HomeWorkOutlined fontSize="large" />,
+              },
+            ].map((option) => {
+              const color = option.id === "quick" ? quickTheme.palette.primary : theme.palette.primary;
+              return (
+              <Box
+                component="button"
+                key={option.id}
+                type="button"
+                onClick={() => {
+                  if (option.id === "detailed") setDetailedVisited(true);
+                  else setQuickVisited(true);
+                  setSelection(option.id);
+                }}
+                sx={{
+                  appearance: "none",
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "flex-start",
+                  textAlign: "left",
+                  gap: 2,
+                  p: 3,
+                  minHeight: 230,
+                  border: "1px solid",
+                  borderColor: color.main,
+                  borderRadius: 2,
+                  backgroundColor: lighten(color.main, 0.95),
+                  color: color.main,
+                  cursor: "pointer",
+                  "&:hover": { borderColor: color.dark, backgroundColor: lighten(color.main, 0.9), color: color.dark },
+                  "&:focus-visible": { outline: "3px solid", outlineColor: color.main, outlineOffset: 3 },
+                }}
+              >
+                <Box sx={{ display: "flex" }}>{option.icon}</Box>
+                <Typography component="span" variant="h6" sx={{ fontWeight: 700 }}>
+                  {option.title}
+                </Typography>
+                <Typography component="span" color="inherit">
+                  {option.description}
+                </Typography>
+                <Typography component="span" variant="body2" color="inherit">
+                  Dauer: {option.duration}
+                </Typography>
+                <Chip
+                  component="span"
+                  label={<>Auswählen <ArrowForward sx={{ fontSize: 18, verticalAlign: "middle", ml: 0.5 }} /></>}
+                  sx={{ alignSelf: "flex-end", mt: "auto", backgroundColor: color.main, color: color.contrastText, fontWeight: 700 }}
+                />
+              </Box>
+              );
+            })}
+          </Box>
+        </Box>
+      </ScopedCssBaseline>
+    </ThemeProvider>
+    )}
+    {quickVisited && (
+      <div hidden={selection !== "quick"}>
+        <ThemeProvider theme={quickTheme}>
+          <ScopedCssBaseline className="vega-customer-form" sx={{ fontFamily: quickTheme.typography.fontFamily, fontSizeAdjust: "from-font" }}>
+            <QuickForm draft={drafts.quick} setDraft={setQuickDraft} onBack={() => setSelection(null)} />
+          </ScopedCssBaseline>
+        </ThemeProvider>
+      </div>
+    )}
+    {detailedVisited && (
+      <div hidden={selection !== "detailed"}>
+        <DetailedForm draft={drafts.detailed} setDraft={setDetailedDraft} onBack={() => setSelection(null)} />
+      </div>
+    )}
+    </>
+  );
+}
+
+function DetailedForm({ draft, setDraft, onBack }: {
+  draft: FormDraft;
+  setDraft: Dispatch<SetStateAction<FormDraft>>;
+  onBack: () => void;
+}) {
+  const skipStepValidation =
+    typeof __VEGA_SKIP_STEP_VALIDATION__ !== "undefined" &&
+    __VEGA_SKIP_STEP_VALIDATION__;
   const [resources, setResources] = useState<FormResources | null>(null);
   const [loadError, setLoadError] = useState("");
   const [retry, setRetry] = useState(0);
@@ -67,6 +221,7 @@ export function App() {
   const [imagesBusy, setImagesBusy] = useState(false);
   const [success, setSuccess] = useState(false);
   const root = useRef<HTMLDivElement>(null);
+  const focusStepHeading = useRef(false);
   const draftRef = useRef(draft);
   draftRef.current = draft;
   const narrow = useMediaQuery(theme.breakpoints.down("sm"));
@@ -93,7 +248,7 @@ export function App() {
       const path = window.location.hash.replace(/^#\/?/, "");
       const index = paths.indexOf(path);
       if (index >= 0) {
-        for (let step = 0; step < index; step++) {
+        for (let step = 0; !skipStepValidation && step < index; step++) {
           const message = validateStep(draftRef.current, step);
           if (message) {
             setError(message);
@@ -114,7 +269,7 @@ export function App() {
     hash();
     window.addEventListener("hashchange", hash);
     return () => window.removeEventListener("hashchange", hash);
-  }, []);
+  }, [skipStepValidation]);
   useEffect(() => {
     if (!validationField || !root.current) return;
     const container = root.current;
@@ -146,6 +301,26 @@ export function App() {
     observer.observe(container, { childList: true, subtree: true });
     return () => observer.disconnect();
   }, [validationField, activeStep, validationAttempt, resources]);
+  useEffect(() => {
+    if (!focusStepHeading.current || !root.current) return;
+    const container = root.current;
+    const focus = () => {
+      const heading = Array.from(
+        container.querySelectorAll<HTMLElement>("[data-step-heading]"),
+      ).find((candidate) => !candidate.closest('[style*="display: none"]'));
+      if (!heading) return false;
+      focusStepHeading.current = false;
+      heading.focus({ preventScroll: true });
+      return true;
+    };
+    if (focus()) return;
+    // Lazy steps mount after Suspense resolves.
+    const observer = new MutationObserver(() => {
+      if (focus()) observer.disconnect();
+    });
+    observer.observe(container, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, [activeStep]);
   const showValidation = (step: number, message: string) => {
     setError(message);
     setValidationAttempt((attempt) => attempt + 1);
@@ -155,14 +330,16 @@ export function App() {
   };
   const navigate = (index: number) => {
     if (submitting) return;
-    if (index > activeStep) {
+    if (index > activeStep && !skipStepValidation) {
       const message = validateStep(draft, activeStep);
       if (message) {
         showValidation(activeStep, message);
         return;
       }
     }
+    if (skipStepValidation) setError("");
     setValidationField(null);
+    focusStepHeading.current = true;
     setActiveStep(index);
     window.location.hash = `/${paths[index]}`;
     root.current?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -234,16 +411,41 @@ export function App() {
           ) : (
             <Column gap={4}>
               {!success && (
-                <Stepper
-                  activeStep={activeStep}
-                  sx={{ alignSelf: "center", width: "100%" }}
-                >
-                  {steps.map((label) => (
-                    <Step key={label}>
-                      <StepLabel>{narrow ? null : label}</StepLabel>
-                    </Step>
-                  ))}
-                </Stepper>
+                <Box>
+                  <Stepper
+                    activeStep={activeStep}
+                    aria-label="Fortschritt"
+                    sx={{ alignSelf: "center", width: "100%" }}
+                  >
+                    {steps.map((label, index) => (
+                      <Step
+                        key={label}
+                        aria-current={index === activeStep ? "step" : undefined}
+                      >
+                        <StepLabel>
+                          {narrow ? (
+                            <Box component="span" sx={visuallyHiddenSx}>
+                              {label}
+                            </Box>
+                          ) : (
+                            label
+                          )}
+                        </StepLabel>
+                      </Step>
+                    ))}
+                  </Stepper>
+                  {narrow && (
+                    <Typography
+                      aria-hidden="true"
+                      align="center"
+                      color="text.secondary"
+                      sx={{ mt: 1.5 }}
+                    >
+                      Schritt {activeStep + 1} von {steps.length}:{" "}
+                      {steps[activeStep]}
+                    </Typography>
+                  )}
+                </Box>
               )}
               <Suspense
                 fallback={
@@ -304,7 +506,7 @@ export function App() {
                       {activeStep === 3 && <Packaging {...props!} />}
                       {(activeStep === 4 || requestVisited) && (
                         <Box
-                          sx={{ display: activeStep === 4 ? "block" : "none" }}
+                          style={{ display: activeStep === 4 ? "block" : "none" }}
                         >
                           <RequestStep
                             {...props!}
@@ -330,8 +532,10 @@ export function App() {
                   <Button
                     size="large"
                     variant="outlined"
-                    disabled={activeStep === 0 || submitting}
-                    onClick={() => navigate(activeStep - 1)}
+                    disabled={submitting}
+                    onClick={() =>
+                      activeStep === 0 ? onBack() : navigate(activeStep - 1)
+                    }
                   >
                     zurück
                   </Button>

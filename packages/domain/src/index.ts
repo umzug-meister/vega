@@ -76,6 +76,32 @@ export const ORDER_ADDRESS_LIFT_TYPES = [
   "Lastenaufzug",
 ] as const;
 
+export const ORDER_DISPOSAL_DETAILS_MAX_LENGTH = 5000;
+export function berlinCalendarDate(now = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Berlin",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(now);
+}
+export const QUICK_FURNITURE_AMOUNTS = [
+  "Nur einzelne Möbelstücke",
+  "Ein Teil der Einrichtung",
+  "Der größte Teil der Einrichtung",
+  "Die komplette Einrichtung",
+] as const;
+export const QUICK_BOX_RANGES = ["Bis 20", "21-40", "41-60", "Mehr als 60", "Noch unbekannt"] as const;
+
+export interface QuickInquiryDetails {
+  contactMethod?: "email" | "whatsapp";
+  furnitureAmount: (typeof QUICK_FURNITURE_AMOUNTS)[number];
+  boxRange: (typeof QUICK_BOX_RANGES)[number];
+  fromLift: boolean;
+  toLift: boolean;
+  assemblyDetails: string;
+}
+
 export interface OrderAddressInput {
   street: string;
   postalCode: string;
@@ -95,6 +121,8 @@ export interface OrderAddressInput {
   packservice?: boolean;
   demontage?: boolean;
   montage?: boolean;
+  disposalRequested?: boolean;
+  disposalDetails?: string;
   stockwerke?: string[];
   kitchenWidth?: number;
   wardrobeWidth?: number;
@@ -180,6 +208,7 @@ export interface OrderPricingSnapshot {
 }
 
 export interface OrderDetailsInput {
+  quick?: QuickInquiryDetails;
   secondaryFrom?: OrderAddressInput;
   secondaryTo?: OrderAddressInput;
   showSecondaryFrom: boolean;
@@ -240,6 +269,7 @@ export interface CreateOrderInput {
   dateTo?: string;
   dateFixed?: boolean;
   orderSource?:
+    | "schnell"
     | "express"
     | "individuelle"
     | "Moebelliste"
@@ -264,6 +294,8 @@ export interface CustomerFormConfig {
   privacyUrl: string | null;
   boxCalculatorUrl: string | null;
   successUrl: string | null;
+  companyEmail: string | null;
+  whatsappNumber: string | null;
   boxVolume: number | null;
   wardrobeBoxVolume: number | null;
   uploadsAvailable: boolean;
@@ -279,6 +311,7 @@ export interface AppSettingsDto {
   successUrl: string | null;
   boxCalculatorUrl: string | null;
   companyEmail: string | null;
+  whatsappNumber: string | null;
   emailFromName: string | null;
   emailFromAddress: string | null;
 }

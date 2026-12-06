@@ -84,6 +84,7 @@ test("order source menu omits legacy Express, furniture-list and Umzug Ruck Zuck
       "individuelle",
       "CHECK24",
       "umzugruckzuck.de",
+      "schnell",
     ]);
   } finally {
     await view.cleanup();
@@ -97,6 +98,15 @@ test("customer tab displays the previous public order source", () => {
   });
 
   assert.match(html, /umzugruckzuck24\.de/u);
+});
+
+test("customer tab displays the preferred contact channel of a quick request", () => {
+  const value = createEmptyOrder();
+  value.details.quick = {
+    contactMethod: "whatsapp", furnitureAmount: "Ein Teil der Einrichtung",
+    boxRange: "21-40", fromLift: true, toLift: false, assemblyDetails: "",
+  };
+  assert.match(renderCustomerTab(value), /Kontakt bevorzugt: WhatsApp/u);
 });
 
 test("customer cards use wider vertical spacing than horizontal spacing", () => {

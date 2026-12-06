@@ -31,6 +31,9 @@ zusätzlich dessen `AGENTS.md` lesen.
 
 ## Vorgehen bei Änderungen
 
+Verwende in sichtbaren Texten neu erstellter oder überarbeiteter Websites keinen
+Gedankenstrich (U+2013), sondern den normalen Bindestrich (-).
+
 1. Prüfe zuerst die Zielarchitektur, relevante ADRs und Betriebsanforderungen.
    Arbeite Abhängigkeiten und Freigabe-Gates in deren Reihenfolge ab; bei
    offenen Fach-, Sicherheits- oder Compliance-Entscheidungen

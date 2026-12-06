@@ -1,13 +1,14 @@
 import { Field } from "./components.js";
 import { localDate } from "./form-model.js";
 
-export function DateField({ label, value, onChange, min }: {
+export function DateField({ label, value, onChange, min, today = localDate() }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
   min?: string;
+  today?: string;
 }) {
-  const minDate = min && min > localDate() ? min : localDate();
+  const minDate = min && min > today ? min : today;
   return (
     <Field
       label={label}

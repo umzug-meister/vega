@@ -43,14 +43,68 @@ Versionslinks bleiben öffentlich. Änderungen überschreiben den jeweiligen
 Build. Für alte, zwischengespeicherte Asset-URLs gibt es keinen Redirect und
 keine Archivierung; deren Behandlung erfolgt separat.
 
+Die V2 beginnt mit einer Auswahl zwischen schneller Kostenschätzung und
+detailliertem Angebot. Das detaillierte Angebot öffnet das bestehende lange
+Formular. Im Verpackungsschritt sind die Artikel immer sichtbar; gewählte
+Mengen werden als Verpackungspositionen übermittelt. Ohne Auswahl wird kein
+Verpackungsbedarf gemeldet. Beim Wechsel zwischen den beiden V2-Wegen werden
+gemeinsame Kontakt-, Termin-, Adress- und Leistungsangaben sowie Freitext und
+Datenschutzbestätigung im laufenden Formular synchronisiert. Die jeweils
+eigenständigen Angaben bleiben im jeweiligen Entwurf erhalten; es erfolgt keine
+dauerhafte Speicherung im Browser. Die einseitige schnelle Kostenschätzung verwendet denselben
+öffentlichen Order-POST mit dem explizit validierten Kennzeichen `schnell`.
+Sie benötigt vollständige Adressen, Stockwerke, Aufzugauswahl, Zimmerzahl,
+qualitative Möbelmenge, Kartonbereich, Termin, Vor- und Nachname, die gewählte
+Kontaktart und die Datenschutzbestätigung. E-Mail ist standardmäßig gewählt
+und erfordert eine E-Mail-Adresse; bei WhatsApp ist eine Telefonnummer
+erforderlich. Im Formular ist nur das gewählte Kontaktfeld sichtbar; Eingaben
+bleiben beim Wechsel erhalten, aber nur das gewählte Kontaktfeld wird
+übermittelt. Die Kontaktwahl ist im Admin-Auftrag sichtbar. Der lange Anfragevertrag bleibt
+unverändert; andere öffentliche Quellen werden weiterhin serverseitig auf
+`umzugruckzuck.de` gesetzt. Die Terminauswahl entspricht dem langen Formular.
+Möbelmenge, Kartonbereich, Aufzugangaben sowie Montageangaben
+bleiben als strukturierte Angaben im Order-Snapshot erhalten. Sie werden nicht
+in exakte Volumina oder Kartonzahlen umgerechnet. Die Aufzugauswahl entspricht
+dem langen Formular und speichert den gewählten Aufzugstyp sowie das dazu
+passende Ja/Nein. Für ältere Schnell-Anfragen ohne Aufzugstyp bleibt das
+Ja/Nein unverändert erhalten. Das
+Umzugsvolumen wird zunächst als unvollständig markiert. Eine Neuberechnung im
+Admin kann es als vollständig markieren, wenn die Vollständigkeit ausdrücklich
+bestätigt wird, eine Liste oder Kartonzahlen vorliegen und alle erfassten
+Positionen ein Volumen haben. Eine nur als
+Ja/Nein angegebene Aufzugsausstattung wird nicht als Aufzugstyp ausgegeben;
+der unbekannte Typ bleibt im Admin als nicht angegeben erkennbar. Küchenbreite, Betten und
+Schrankbreite beim Abbau verwenden dieselben Felder wie das lange Formular.
+Für schwere Gegenstände stehen Klavier und Tresor als Auswahl mit jeweils einem
+Stück zur Verfügung.
+Weitere Gegenstände können wie im langen Formular mit Bezeichnung, Maßen,
+Gewicht und Anzahl erfasst und übermittelt werden. Nicht ausgewählte Vorgaben
+und ausgeblendete Angaben bei „Nein“ werden nicht übermittelt.
+Die Montage wird beim Einzug abgefragt. Für beim Abbau angegebene Betten und
+Schrankbreiten können die gleichen Angaben einzeln für die Montage ausgewählt
+werden; Küchen sind ausgeschlossen. Ausgewählte Angaben und zusätzlicher
+Freitext werden gemeinsam als Montagebeschreibung gespeichert. Leistungen verwenden die bestehenden
+Order-Felder. Fotos und Möbellisten
+können im schnellen Formular nicht hinzugefügt werden; weitere Details sind
+als Freitext möglich. Ohne konfigurierte Erfolgs-URL zeigt die Bestätigung die
+vergebene Anfragenummer prominent sowie optional Links zum Nachreichen von
+Details, Fotos oder Möbellisten per E-Mail und WhatsApp. Die Links enthalten
+eine vorbereitete Nachricht mit Anfragenummer; der Kunde entscheidet selbst
+über Versand und Anhänge. Jeder Link erscheint nur bei konfiguriertem
+Empfänger. Bei konfigurierter Erfolgs-URL erfolgt stattdessen die Weiterleitung.
+Termine und der Beginn eines Zeitraums dürfen bei öffentlichen Schnell-Anfragen
+nicht vor dem heutigen Datum in der Zeitzone Europe/Berlin liegen. Eine automatische
+Preisberechnung ist nicht freigegeben.
+
 ## Lokaler Umsetzungsstand (2026-10-09)
 
 Der Loader `/customer-form/loader.js` liest die Vite-Manifestdatei und liefert
 absolute JS-/CSS-/API-Pfade aus der Server-Runtime. Das Formular verwendet einen
 eigenen Mountpoint und scoped MUI-Basisstile, kein iframe und keinen globalen
 CSS-Reset für die WordPress-Seite. Die explizite Projektion unter
-`/api/customer-form/config` enthält nur Datenschutz-/Erfolgs-/Kartonrechner-Links,
-Kartonvolumina und Verfügbarkeitsflags; Standort, Firmenempfänger,
+`/api/customer-form/config` enthält Datenschutz-/Erfolgs-/Kartonrechner-Links,
+Kartonvolumina, Verfügbarkeitsflags sowie den ausdrücklich freigegebenen
+Firmenempfänger und die öffentliche WhatsApp-Nummer; Standort,
 Absenderdaten und Providerzugänge bleiben davon ausgeschlossen.
 
 ## Ergänzung Google-Maps (2026-10-11)

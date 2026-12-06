@@ -45,12 +45,18 @@ const tabNames = [
 
 function toFormValue(data: CreateOrderInput): OrderFormValue {
   const base = createEmptyOrder();
+  const from = { ...base.from, ...data.from };
+  const to = data.to ? { ...base.to, ...data.to } : undefined;
+  if (data.details?.quick && data.from.liftType === undefined)
+    delete from.liftType;
+  if (data.details?.quick && data.to && data.to.liftType === undefined && to)
+    delete to.liftType;
   return {
     ...base,
     ...data,
     customer: { ...base.customer, ...data.customer },
-    from: { ...base.from, ...data.from },
-    to: data.to ? { ...base.to, ...data.to } : undefined,
+    from,
+    to,
     details: data.details ?? base.details,
   };
 }
