@@ -50,14 +50,6 @@ const ValidationFieldContext = createContext<{
   clear: () => void;
 }>({ label: null, clear: () => undefined });
 
-export function useFieldValidation(label: ReactNode) {
-  const validation = useContext(ValidationFieldContext);
-  return {
-    error: isValidationError(label, validation.label),
-    clear: validation.clear,
-  };
-}
-
 export function ValidationFieldProvider({
   label,
   clear,

@@ -1,11 +1,4 @@
-import {
-  createContext,
-  lazy,
-  Suspense,
-  useContext,
-  useId,
-  type PropsWithChildren,
-} from "react";
+import { createContext, lazy, Suspense, useContext, useId, type PropsWithChildren } from "react";
 import {
   Alert,
   Box,
@@ -27,63 +20,38 @@ import RemoveOutlined from "@mui/icons-material/RemoveOutlined";
 import InfoOutlined from "@mui/icons-material/InfoOutlined";
 import type { ReactNode } from "react";
 
-const LazyDateField = lazy(() =>
-  import("./DateField.js").then((module) => ({ default: module.DateField })),
-);
+const LazyDateField = lazy(() => import("./DateField.js").then((module) => ({ default: module.DateField })));
 
 const ValidationFieldContext = createContext<{
   label: string | null;
   clear: () => void;
 }>({ label: null, clear: () => undefined });
 
-export function useFieldValidation(label: ReactNode) {
-  const validation = useContext(ValidationFieldContext);
-  return {
-    error: isValidationError(label, validation.label),
-    clear: validation.clear,
-  };
-}
-
 export function ValidationFieldProvider({
   label,
   clear,
   children,
 }: PropsWithChildren<{ label: string | null; clear: () => void }>) {
-  return (
-    <ValidationFieldContext.Provider value={{ label, clear }}>
-      {children}
-    </ValidationFieldContext.Provider>
-  );
+  return <ValidationFieldContext.Provider value={{ label, clear }}>{children}</ValidationFieldContext.Provider>;
 }
 
 function isValidationError(label: ReactNode, validationLabel: string | null) {
   return (
     typeof label === "string" &&
     validationLabel !== null &&
-    label.trim().toLocaleLowerCase("de-DE") ===
-      validationLabel.trim().toLocaleLowerCase("de-DE")
+    label.trim().toLocaleLowerCase("de-DE") === validationLabel.trim().toLocaleLowerCase("de-DE")
   );
 }
 
-export function Column({
-  children,
-  gap = 2,
-}: PropsWithChildren<{ gap?: number }>) {
-  return (
-    <Box sx={{ display: "flex", flexDirection: "column", gap, width: "100%" }}>
-      {children}
-    </Box>
-  );
+export function Column({ children, gap = 2 }: PropsWithChildren<{ gap?: number }>) {
+  return <Box sx={{ display: "flex", flexDirection: "column", gap, width: "100%" }}>{children}</Box>;
 }
-export function Section({
-  title,
-  children,
-}: PropsWithChildren<{ title?: string }>) {
+export function Section({ title, children }: PropsWithChildren<{ title?: string }>) {
   return (
     <Column gap={4}>
       {title && (
         <>
-          <Typography variant="h4" color="primary" align="center">
+          <Typography variant='h4' color='primary' align='center'>
             {title}
           </Typography>
           <Divider />
@@ -95,15 +63,15 @@ export function Section({
 }
 export function Heading({ children }: PropsWithChildren) {
   return (
-    <Typography variant="h5" align="right" color="primary">
+    <Typography variant='h5' align='right' color='primary'>
       {children}
     </Typography>
   );
 }
 export function Info({ children }: PropsWithChildren) {
   return (
-    <Alert severity="info" icon={<InfoOutlined />}>
-      <Typography component="div" variant="subtitle1" sx={{ fontWeight: 700 }}>
+    <Alert severity='info' icon={<InfoOutlined />}>
+      <Typography component='div' variant='subtitle1' sx={{ fontWeight: 700 }}>
         {children}
       </Typography>
     </Alert>
@@ -163,18 +131,8 @@ export function SwitchField({
         value={String(value)}
         onChange={(event) => onChange(event.target.value === "true")}
       >
-        <FormControlLabel
-          labelPlacement="start"
-          value="true"
-          control={<Radio />}
-          label={labels?.true ?? "Ja"}
-        />
-        <FormControlLabel
-          labelPlacement="start"
-          value="false"
-          control={<Radio />}
-          label={labels?.false ?? "Nein"}
-        />
+        <FormControlLabel labelPlacement='start' value='true' control={<Radio />} label={labels?.true ?? "Ja"} />
+        <FormControlLabel labelPlacement='start' value='false' control={<Radio />} label={labels?.false ?? "Nein"} />
       </RadioGroup>
     </FormControl>
   );
@@ -192,22 +150,9 @@ export function DateField({
 }) {
   return (
     <Suspense
-      fallback={
-        <Field
-          label={label}
-          value={value}
-          disabled
-          fullWidth
-          helperText="Datumsauswahl wird geladen …"
-        />
-      }
+      fallback={<Field label={label} value={value} disabled fullWidth helperText='Datumsauswahl wird geladen …' />}
     >
-      <LazyDateField
-        label={label}
-        value={value}
-        onChange={onChange}
-        {...(min ? { min } : {})}
-      />
+      <LazyDateField label={label} value={value} onChange={onChange} {...(min ? { min } : {})} />
     </Suspense>
   );
 }
@@ -223,33 +168,26 @@ export function NumberInput({
   step?: number;
 }) {
   const id = useId();
-  const set = (next: number) =>
-    onChange(Number.isFinite(next) ? Math.max(0, next) : 0);
+  const set = (next: number) => onChange(Number.isFinite(next) ? Math.max(0, next) : 0);
   return (
     <Box>
       <FormLabel htmlFor={id}>{label}</FormLabel>
       <Field
         id={id}
         value={value || ""}
-        type="number"
+        type='number'
         onChange={(event) => set(Number(event.target.value))}
         slotProps={{
           htmlInput: { min: 0, step, style: { textAlign: "center" } },
           input: {
             sx: { fontWeight: "bold" },
             startAdornment: (
-              <IconButton
-                aria-label={`${label} verringern`}
-                onClick={() => set(value - step)}
-              >
+              <IconButton aria-label={`${label} verringern`} onClick={() => set(value - step)}>
                 <RemoveOutlined />
               </IconButton>
             ),
             endAdornment: (
-              <IconButton
-                aria-label={`${label} erhöhen`}
-                onClick={() => set(value + step)}
-              >
+              <IconButton aria-label={`${label} erhöhen`} onClick={() => set(value + step)}>
                 <AddOutlined />
               </IconButton>
             ),

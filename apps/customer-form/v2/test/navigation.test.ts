@@ -524,6 +524,36 @@ test("quick request submits losslessly after validation and retains input after 
   assert.equal(submitted[2]?.details?.furniture.heavyText, "1 × Klavier\n1 × Tresor\n2 × Flügel (100 × 80 × 60 cm), 200 kg");
 });
 
+test("date input ignores borders from the embedding page", async (context) => {
+  const { DateField } = await import("../src/DateField.js");
+  const dom = await mount(createElement(DateField, {
+    label: "Umzugstermin",
+    value: "2026-12-05",
+    onChange: () => {},
+  }));
+  context.after(() => dom.cleanup());
+  const hostStyles = dom.window.document.createElement("style");
+  hostStyles.textContent = 'input[type="date"] { border: 2px solid black; }';
+  dom.window.document.head.append(hostStyles);
+  context.after(() => hostStyles.remove());
+  const input = dom.container.querySelector<HTMLInputElement>('input[type="date"]')!;
+  assert.equal(dom.window.getComputedStyle(input).borderStyle, "none");
+});
+
+test("date input respects the later of Berlin today and the selected start date", async () => {
+  const { DateField } = await import("../src/DateField.js");
+  for (const [min, expected] of [["2026-12-05", "2026-12-06"], ["2026-12-07", "2026-12-07"]]) {
+    const dom = await mount(createElement(DateField, {
+      label: "Umzugstermin", value: "", onChange: () => {}, today: "2026-12-06", min,
+    }));
+    try {
+      assert.equal(dom.container.querySelector<HTMLInputElement>('input[type="date"]')?.min, expected);
+    } finally {
+      await dom.cleanup();
+    }
+  }
+});
+
 test("invalid fields show an error toast, focus and scroll again on repeated validation", async (context) => {
   context.mock.method(globalThis, "fetch", async (url: string) =>
     Response.json({
