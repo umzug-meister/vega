@@ -39,6 +39,7 @@ test("quick volume recalculation requires a confirmed complete list", async (con
   const view = await mount(createElement(Harness));
   context.after(() => view.cleanup());
   await view.flush();
+  assert.doesNotMatch(view.container.textContent ?? "", /Aufzug beim/u);
   const button = [...view.container.querySelectorAll("button")].find((entry) => entry.textContent?.includes("Volumen neu berechnen"));
   const checkbox = [...view.container.querySelectorAll("label")].find((entry) => entry.textContent?.includes("Möbel- und Kartonliste ist vollständig"))?.querySelector("input");
   assert.ok(button && checkbox);
@@ -56,6 +57,52 @@ test("quick volume recalculation requires a confirmed complete list", async (con
   await view.click(checkbox);
   await view.click(button);
   assert.equal(furniture().volumeComplete, false);
+});
+
+test("quick assembly details appear in the move-in card instead of the overview", async (context) => {
+  context.mock.method(globalThis, "fetch", async (input) =>
+    Response.json({
+      data: String(input) === "/api/catalog/furniture" ? [] : {
+        privacyUrl: null, boxCalculatorUrl: null, successUrl: null,
+        boxVolume: 0.13, wardrobeBoxVolume: null,
+        uploadsAvailable: false, placesAvailable: false,
+      },
+    }),
+  );
+  const initial = createEmptyOrder();
+  initial.details.quick = {
+    furnitureAmount: "Ein Teil der Einrichtung", boxRange: "21-40",
+    fromLift: true, toLift: false,
+    assemblyDetails: "2 Betten\nSchränke (22 m Gesamtbreite)\netwas anderes",
+  };
+  function Harness() {
+    const [value, setValue] = React.useState(initial);
+    return createElement(FurnitureTab, {
+      value,
+      update: (patch) => setValue((current) => ({ ...current, ...patch })),
+      onFurnitureChange: (furniture) => setValue((current) => ({
+        ...current, details: { ...current.details, furniture },
+      })),
+    });
+  }
+  const view = await mount(createElement(Harness));
+  context.after(() => view.cleanup());
+  await view.flush();
+  const cards = [...view.container.querySelectorAll<HTMLElement>(".MuiCardContent-root")];
+  const overview = cards.find((card) => card.textContent?.includes("Angaben aus der schnellen Anfrage"));
+  const moveIn = cards.find((card) => card.textContent?.includes("Aufbau erwünscht?"));
+  assert.ok(overview && moveIn);
+  assert.doesNotMatch(overview.textContent ?? "", /Montage/u);
+  assert.deepEqual(
+    [...overview.querySelectorAll("li")].map((item) => item.textContent),
+    ["Umzugsmenge: Ein Teil der Einrichtung", "Geschätzte Kartonanzahl: 21-40"],
+  );
+  assert.match(moveIn.textContent ?? "", /Montage:/u);
+  assert.deepEqual(
+    [...moveIn.querySelectorAll("li")].map((item) => item.textContent),
+    ["2 Betten", "Schränke (22 m Gesamtbreite)", "etwas anderes"],
+  );
+  assert.equal((view.container.textContent?.match(/Montage:/gu) ?? []).length, 1);
 });
 
 test("disposal request is shown and can be edited in the departure card", async (context) => {
