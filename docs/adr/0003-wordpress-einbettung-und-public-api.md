@@ -19,6 +19,10 @@ Die öffentliche Website bleibt WordPress. Das aktuelle Formular wird als Script
   `POST /api/customer-form/places/autocomplete` und `POST /api/customer-form/places/address`
   (DE/AT-Vorschläge, danach genau `street`/`postalCode`/`city`; rate-limitiert, `Cache-Control: no-store`,
   manueller Fallback; kein generischer Google-Proxy, kein Place-/Order-Speicher, kein öffentlicher Order-Read).
+  **Ergänzung vom 2026-12-06:** Adressfelder senden `scope: "address"` und erhalten nur Vorschläge
+  vom Typ Straße, Adresse oder Gebäude (`route`, `street_address`, `premise`). Ohne `scope` bleiben
+  alle Vorschlagstypen erlaubt. Leere Teile eines Ergebnisses überschreiben keine bereits
+  eingegebenen Felder. Dasselbe gilt für den authentifizierten Admin-Proxy unter `/api/admin/places`.
 - Admin-Streckenberechnung ist authentifizierte Admin-API unter `/api/admin/routes`
   (`GET /config`, `POST /distance`; Depot-Rundreise ab Betriebsstandort). Die
   Erstberechnung startet automatisch nach dem Laden der Konfiguration, eine

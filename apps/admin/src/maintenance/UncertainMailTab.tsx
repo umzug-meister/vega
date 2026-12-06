@@ -24,7 +24,7 @@ import { AdminCard } from "../components/AdminCard.js";
 import { AdminAlert, useAdminNotification } from "../components/AdminNotifications.js";
 
 function formatTimestamp(value: string | null) {
-  return value ? new Date(value).toLocaleString("de-DE") : "–";
+  return value ? new Date(value).toLocaleString("de-DE") : "-";
 }
 
 export function UncertainMailTab() {
@@ -189,9 +189,9 @@ export function UncertainMailTab() {
                     <TableCell
                       sx={{ overflowWrap: "anywhere", maxWidth: 220 }}
                     >
-                      {mail.lastErrorCode ?? "–"}
+                      {mail.lastErrorCode ?? "-"}
                     </TableCell>
-                    <TableCell>{mail.orderNumber ?? "–"}</TableCell>
+                    <TableCell>{mail.orderNumber ?? "-"}</TableCell>
                     <TableCell>
                       <Tooltip
                         title={
@@ -262,7 +262,7 @@ export function UncertainMailTab() {
                     <TableCell>{formatTimestamp(mail.createdAt)}</TableCell>
                     <TableCell>{mail.kind}</TableCell>
                     <TableCell sx={{ overflowWrap: "anywhere", maxWidth: 240 }}>
-                      {mail.subject ?? "–"}
+                      {mail.subject ?? "-"}
                     </TableCell>
                     <TableCell sx={{ overflowWrap: "anywhere", minWidth: 220 }}>
                       {mail.recipients &&
@@ -281,19 +281,19 @@ export function UncertainMailTab() {
                           )}
                         </>
                       ) : (
-                        "–"
+                        "-"
                       )}
                     </TableCell>
                     <TableCell sx={{ overflowWrap: "anywhere", maxWidth: 180 }}>
-                      {mail.actorName ?? "–"}
+                      {mail.actorName ?? "-"}
                     </TableCell>
                     <TableCell>{mail.attempts}</TableCell>
                     <TableCell
                       sx={{ overflowWrap: "anywhere", maxWidth: 220 }}
                     >
-                      {mail.lastErrorCode ?? "–"}
+                      {mail.lastErrorCode ?? "-"}
                     </TableCell>
-                    <TableCell>{mail.orderNumber ?? "–"}</TableCell>
+                    <TableCell>{mail.orderNumber ?? "-"}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>

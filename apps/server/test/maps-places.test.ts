@@ -295,6 +295,48 @@ test("route durations parse Google seconds and legs require one entry per segmen
   }
 });
 
+test("places autocomplete limits address scope to street place types on the public and staff proxy", async (context) => {
+  mockRateLimit(context, 1);
+  const config = loadConfig({
+    BETTER_AUTH_SECRET: SECRET,
+    GOOGLE_MAPS_API_KEY: "maps-secret-key",
+  });
+  const bodies: Array<Record<string, unknown>> = [];
+  mockFetch(context, async (_url, init) => {
+    bodies.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+    return Response.json({ suggestions: [] });
+  });
+  for (const { createRouter, mountPath, autocompletePath, regionCodes } of [
+    { createRouter: createCustomerFormRouter, mountPath: "/api/customer-form", autocompletePath: "/api/customer-form/places/autocomplete", regionCodes: ["de", "at"] },
+    { createRouter: createAdminPlacesRouter, mountPath: "/api/admin/places", autocompletePath: "/api/admin/places/autocomplete", regionCodes: ["de", "at", "ch"] },
+  ]) {
+    const app = express();
+    withLog(app);
+    app.use(express.json());
+    app.use(mountPath, createRouter(config));
+    const { server, base } = await listen(app);
+    close(server, context);
+    const post = (body: Record<string, unknown>) => fetch(`${base}${autocompletePath}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ input: "Berliner", sessionToken: SESSION, ...body }),
+    });
+
+    assert.equal((await post({ scope: "address" })).status, 200, mountPath);
+    assert.equal((await post({})).status, 200, mountPath);
+    assert.equal((await post({ scope: "city" })).status, 400, mountPath);
+
+    const request = { input: "Berliner", sessionToken: SESSION, includedRegionCodes: regionCodes };
+    assert.deepEqual(bodies.at(-2), {
+      ...request,
+      includedPrimaryTypes: ["street_address", "premise", "route"],
+      languageCode: "de",
+    }, mountPath);
+    assert.deepEqual(bodies.at(-1), { ...request, languageCode: "de" }, mountPath);
+  }
+  assert.equal(bodies.length, 4);
+});
+
 test("places autocomplete proxies DE/AT suggestions and never leaks the provider key", async (context) => {
   mockRateLimit(context, 1);
   const config = loadConfig({

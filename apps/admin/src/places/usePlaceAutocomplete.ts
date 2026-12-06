@@ -17,7 +17,7 @@ export interface PlaceAddress {
  * Debounces input, aborts outdated requests and rotates the session token
  * after each selection, mirroring the public customer-form behavior.
  */
-export function usePlaceAutocomplete(onSelect: (address: PlaceAddress) => void) {
+export function usePlaceAutocomplete(onSelect: (address: PlaceAddress) => void, scope?: "address") {
   const [options, setOptions] = useState<PlaceSuggestion[]>([]);
   const [query, setQuery] = useState("");
   const [error, setError] = useState("");
@@ -34,7 +34,7 @@ export function usePlaceAutocomplete(onSelect: (address: PlaceAddress) => void) 
       void apiRequest<PlaceSuggestion[]>(
         "/api/admin/places/autocomplete",
         "POST",
-        { input: query, sessionToken: session.current },
+        { input: query, sessionToken: session.current, scope },
         { signal: controller.signal },
       )
         .then((result) => { setOptions(result); setError(""); })
@@ -43,7 +43,7 @@ export function usePlaceAutocomplete(onSelect: (address: PlaceAddress) => void) 
         });
     }, 300);
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [query]);
+  }, [query, scope]);
 
   useEffect(() => () => selection.current?.abort(), []);
 

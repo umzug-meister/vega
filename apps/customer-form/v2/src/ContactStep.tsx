@@ -5,7 +5,7 @@ import { SelectField } from "./SelectField.js";
 import { EMAIL_PATTERN, type FormDraft } from "./form-model.js";
 import type { StepProps } from "./MovingSteps.js";
 
-export function ContactFields({ draft, setDraft, contactRequired = true, preferredContact, phoneLabel = "Telefon", afterName }: Pick<StepProps, "draft" | "setDraft"> & { contactRequired?: boolean; preferredContact?: "email" | "phone"; phoneLabel?: string; afterName?: ReactNode }) {
+export function ContactFields({ draft, setDraft, contactRequired = true, preferredContact, phoneLabel = "Telefon", afterName, errors }: Pick<StepProps, "draft" | "setDraft"> & { contactRequired?: boolean; preferredContact?: "email" | "phone"; phoneLabel?: string; afterName?: ReactNode; errors?: { name?: boolean; email?: boolean; phone?: boolean } }) {
   const customer = (patch: Partial<FormDraft["customer"]>) =>
     setDraft((current) => ({ ...current, customer: { ...current.customer, ...patch } }));
   return (
@@ -23,6 +23,7 @@ export function ContactFields({ draft, setDraft, contactRequired = true, preferr
               <Grid size={{ xs: 12, sm: 6 }}>
                 <Field
                   required={index < 2 || contactRequired || key === preferredContact}
+                  error={key === "email" ? errors?.email : key === "phone" ? errors?.phone : errors?.name}
                   label={["Vorname", "Nachname", "E-Mail", phoneLabel][index]}
                   value={draft.customer[key]}
                   type={key === "email" ? "email" : key === "phone" ? "tel" : "text"}
@@ -54,7 +55,7 @@ export function Contact({ draft, setDraft }: StepProps) {
   );
 }
 
-export function MovingDateFields({ draft, setDraft, alignFixedDate = "center", compact = false, today }: Pick<StepProps, "draft" | "setDraft"> & { alignFixedDate?: "center" | "start"; compact?: boolean; today?: string }) {
+export function MovingDateFields({ draft, setDraft, alignFixedDate = "center", compact = false, today, error = false }: Pick<StepProps, "draft" | "setDraft"> & { alignFixedDate?: "center" | "start"; compact?: boolean; today?: string; error?: boolean }) {
   const update = (patch: Partial<FormDraft>) =>
     setDraft((current) => ({ ...current, ...patch }));
   return (
@@ -63,15 +64,15 @@ export function MovingDateFields({ draft, setDraft, alignFixedDate = "center", c
       <Grid container spacing={2} sx={{ justifyContent: draft.dateFixed ? alignFixedDate : "start" }}>
         {draft.dateFixed ? (
           <Grid size={{ xs: 12, sm: 6 }}>
-            <DateField label="Umzugstermin" value={draft.movingDate} {...(today ? { today } : {})} onChange={(movingDate) => update({ movingDate })} />
+            <DateField error={error} label="Umzugstermin" value={draft.movingDate} {...(today ? { today } : {})} onChange={(movingDate) => update({ movingDate })} />
           </Grid>
         ) : (
           <>
             <Grid size={{ xs: 12, sm: 6 }}>
-              <DateField label="frühester Umzugstermin" value={draft.dateFrom} {...(today ? { today } : {})} onChange={(dateFrom) => update({ dateFrom })} />
+              <DateField error={error} label="frühester Umzugstermin" value={draft.dateFrom} {...(today ? { today } : {})} onChange={(dateFrom) => update({ dateFrom })} />
             </Grid>
             <Grid size={{ xs: 12, sm: 6 }}>
-              <DateField label="spätester Umzugstermin" value={draft.dateTo} min={draft.dateFrom} {...(today ? { today } : {})} onChange={(dateTo) => update({ dateTo })} />
+              <DateField error={error} label="spätester Umzugstermin" value={draft.dateTo} min={draft.dateFrom} {...(today ? { today } : {})} onChange={(dateTo) => update({ dateTo })} />
             </Grid>
           </>
         )}

@@ -19,6 +19,7 @@ import DeleteOutlined from "@mui/icons-material/DeleteOutlined";
 import {
   addInvoiceAmounts,
   calculateInvoiceTotals,
+  filledPlaceAddressParts,
   formatGermanDate,
   manualInvoiceNextValue,
   MAX_INVOICE_SEQUENCE_VALUE,
@@ -28,6 +29,7 @@ import {
   type AdminInvoiceDto,
   type AdminInvoiceOrderOverview,
   type InvoiceInput,
+  type PlaceAddressParts,
 } from "@vega/domain";
 import { PlaceAutocompleteField } from "../places/PlaceAutocompleteField.js";
 import { InvoiceAccountingTabs } from "./InvoiceAccountingTabs.js";
@@ -154,20 +156,16 @@ export function InvoiceStreetField({
 }: {
   street: string;
   onStreet: (value: string) => void;
-  onSelect: (street: string, postalCity: string) => void;
+  onSelect: (parts: Partial<PlaceAddressParts>) => void;
 }) {
   return (
     <PlaceAutocompleteField
       label="Straße, Nr."
       value={street}
       maxLength={191}
+      scope="address"
       onInput={onStreet}
-      onSelect={(address) =>
-        onSelect(
-          address.street,
-          [address.postalCode, address.city].filter(Boolean).join(" "),
-        )
-      }
+      onSelect={(address) => onSelect(filledPlaceAddressParts(address))}
     />
   );
 }
@@ -495,9 +493,10 @@ export function InvoiceEditorPage({
               onStreet={(customerStreet) =>
                 change("customerStreet", customerStreet)
               }
-              onSelect={(customerStreet, customerPostalCity) => {
-                change("customerStreet", customerStreet);
-                change("customerPostalCity", customerPostalCity);
+              onSelect={({ street: customerStreet, postalCode, city }) => {
+                if (customerStreet) change("customerStreet", customerStreet);
+                const customerPostalCity = [postalCode, city].filter(Boolean).join(" ");
+                if (customerPostalCity) change("customerPostalCity", customerPostalCity);
               }}
             />
             <TextField

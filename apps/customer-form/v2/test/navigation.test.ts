@@ -361,7 +361,7 @@ test("quick request submits losslessly after validation and retains input after 
   }
   const sections = [...dom.container.querySelectorAll("section")];
   for (const [index, section] of sections.slice(1, 3).entries()) {
-    const floor = section.querySelector('[role="combobox"]')!;
+    const floor = section.querySelectorAll('[role="combobox"]')[1]!;
     await act(async () => floor.dispatchEvent(new dom.window.MouseEvent("mousedown", { bubbles: true, button: 0 })));
     await dom.flush();
     const option = [...dom.window.document.querySelectorAll('[role="option"]')].find((item) => item.textContent === "EG")!;
@@ -369,7 +369,7 @@ test("quick request submits losslessly after validation and retains input after 
     await dom.click(submit);
     assert.match(dom.container.querySelector('[role="alert"]')?.textContent ?? "", /Bitte wählen Sie den Aufzug/);
     assert.equal(submitted.length, 0);
-    const lift = section.querySelectorAll('[role="combobox"]')[1]!;
+    const lift = section.querySelectorAll('[role="combobox"]')[2]!;
     assert.equal(lift.getAttribute("aria-required"), "true");
     await act(async () => lift.dispatchEvent(new dom.window.MouseEvent("mousedown", { bubbles: true, button: 0 })));
     await dom.flush();
@@ -552,6 +552,134 @@ test("quick request submits losslessly after validation and retains input after 
   assert.equal(submitted.length, 3);
   assert.equal(submitted[2]?.details?.furniture.heavy, true);
   assert.equal(submitted[2]?.details?.furniture.heavyText, "1 × Klavier\n1 × Tresor\n2 × Flügel (100 × 80 × 60 cm), 200 kg");
+});
+
+test("quick form marks invalid fields after a failed submit until they are valid", async (context) => {
+  context.mock.method(globalThis, "fetch", async (url: string) =>
+    Response.json({
+      data: url.endsWith("/config")
+        ? {
+            privacyUrl: "https://example.test/privacy",
+            boxCalculatorUrl: null,
+            successUrl: null,
+            companyEmail: null,
+            whatsappNumber: null,
+            boxVolume: null,
+            wardrobeBoxVolume: null,
+            uploadsAvailable: false,
+            placesAvailable: false,
+          }
+        : [],
+    }),
+  );
+  const dom = await mount(createElement(App));
+  context.after(() => dom.cleanup());
+  const quick = [...dom.container.querySelectorAll("button")].find((item) =>
+    item.textContent?.includes("Schnelle Kostenschätzung"),
+  )!;
+  await dom.click(quick);
+  await dom.flush();
+  const field = (autocomplete: string) =>
+    dom.container.querySelector<HTMLInputElement>(
+      `input[autocomplete="${autocomplete}"]`,
+    )!;
+  const submit = [...dom.container.querySelectorAll("button")].find(
+    (item) => item.textContent === "Kostenschätzung anfragen",
+  )!;
+
+  await dom.click(submit);
+  const marked = [
+    "section-from street-address",
+    "section-from postal-code",
+    "section-from address-level2",
+    "section-to street-address",
+    "section-to postal-code",
+    "section-to address-level2",
+    "given-name",
+    "family-name",
+    "email",
+  ];
+  for (const autocomplete of marked) {
+    assert.equal(field(autocomplete).getAttribute("aria-invalid"), "true", autocomplete);
+  }
+  assert.equal(
+    dom.container.querySelector<HTMLInputElement>('input[type="number"]')
+      ?.getAttribute("aria-invalid"),
+    "true",
+  );
+
+  await dom.input(field("section-from street-address"), "Altstraße 1");
+  assert.equal(field("section-from street-address").getAttribute("aria-invalid"), "false");
+  assert.equal(field("section-from postal-code").getAttribute("aria-invalid"), "true");
+});
+
+test("quick request keeps its confirmation instead of following the success URL", async (context) => {
+  context.mock.method(globalThis, "fetch", async (url: string) => {
+    if (url.endsWith("/config"))
+      return Response.json({
+        data: {
+          privacyUrl: "https://example.test/privacy",
+          boxCalculatorUrl: null,
+          successUrl: "https://example.test/danke",
+          companyEmail: null,
+          whatsappNumber: null,
+          boxVolume: null,
+          wardrobeBoxVolume: null,
+          uploadsAvailable: false,
+          placesAvailable: false,
+        },
+      });
+    return Response.json({ data: { orderNumber: 4321 } }, { status: 201 });
+  });
+  const dom = await mount(createElement(App));
+  context.after(() => dom.cleanup());
+  await dom.click([...dom.container.querySelectorAll("button")].find((item) =>
+    item.textContent?.includes("Schnelle Kostenschätzung"),
+  )!);
+  await dom.flush();
+  const sections = [...dom.container.querySelectorAll("section")];
+  for (const path of ["from", "to"] as const) {
+    await dom.input(dom.container.querySelector<HTMLInputElement>(
+      `input[autocomplete="section-${path} street-address"]`)!, "Altstraße 1");
+    await dom.input(dom.container.querySelector<HTMLInputElement>(
+      `input[autocomplete="section-${path} postal-code"]`)!, "80331");
+    await dom.input(dom.container.querySelector<HTMLInputElement>(
+      `input[autocomplete="section-${path} address-level2"]`)!, "München");
+  }
+  for (const [index, section] of sections.slice(1, 3).entries()) {
+    const floor = section.querySelectorAll('[role="combobox"]')[1]!;
+    await act(async () => floor.dispatchEvent(new dom.window.MouseEvent("mousedown", { bubbles: true, button: 0 })));
+    await dom.flush();
+    await dom.click([...dom.window.document.querySelectorAll('[role="option"]')]
+      .find((item) => item.textContent === "EG")!);
+    const lift = section.querySelectorAll('[role="combobox"]')[2]!;
+    await act(async () => lift.dispatchEvent(new dom.window.MouseEvent("mousedown", { bubbles: true, button: 0 })));
+    await dom.flush();
+    await dom.click([...dom.window.document.querySelectorAll('[role="option"]')]
+      .find((item) => item.textContent === (index === 0 ? "2 Personen" : "kein Aufzug"))!);
+  }
+  await dom.input(dom.container.querySelector<HTMLInputElement>('input[type="number"]')!, "2");
+  await dom.click([...dom.container.querySelectorAll("button")]
+    .find((item) => item.value === "Ein Teil der Einrichtung")!);
+  await dom.click(dom.container.querySelector('input[value="21-40"]')!);
+  await dom.input(dom.container.querySelector<HTMLInputElement>('input[autocomplete="given-name"]')!, "Ada");
+  await dom.input(dom.container.querySelector<HTMLInputElement>('input[autocomplete="family-name"]')!, "Beispiel");
+  await dom.input(dom.container.querySelector<HTMLInputElement>('input[autocomplete="email"]')!, "ada@example.test");
+  await dom.click([...dom.container.querySelectorAll("label")]
+    .find((item) => item.textContent?.includes("Datenschutzerklärung"))!
+    .querySelector('input[type="checkbox"]')!);
+
+  const errorSpy = context.mock.method(console, "error", () => {});
+  const submit = [...dom.container.querySelectorAll("button")].find(
+    (item) => item.textContent === "Kostenschätzung anfragen",
+  )!;
+  await dom.click(submit);
+  await dom.flush();
+  const navigations = errorSpy.mock.calls
+    .map((call) => call.arguments.map(String).join(" "))
+    .filter((text) => text.includes("Not implemented: navigation"));
+  assert.deepEqual(navigations, []);
+  assert.match(dom.container.querySelector('[role="status"]')?.textContent ?? "", /4321/);
 });
 
 test("date input ignores borders from the embedding page", async (context) => {

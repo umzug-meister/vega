@@ -254,12 +254,14 @@ export function DateField({
   onChange,
   min,
   today,
+  error = false,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
   min?: string;
   today?: string;
+  error?: boolean;
 }) {
   return (
     <Suspense
@@ -267,6 +269,7 @@ export function DateField({
         <Field
           label={label}
           value={value}
+          error={error}
           disabled
           fullWidth
           helperText="Datumsauswahl wird geladen …"
@@ -277,6 +280,7 @@ export function DateField({
         label={label}
         value={value}
         onChange={onChange}
+        error={error}
         {...(min ? { min } : {})}
         {...(today ? { today } : {})}
       />
