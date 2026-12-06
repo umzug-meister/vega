@@ -11,11 +11,12 @@ interface PlaceAutocompleteFieldProps {
   error?: string | undefined;
   helperText?: string | undefined;
   onBlur?: ((badInput: boolean) => void) | undefined;
+  scope?: "address" | undefined;
 }
 
 /** Street input with Places suggestions; manual entry always remains possible. */
-export function PlaceAutocompleteField({ label, value, maxLength, onInput, onSelect, disabled = false, error, helperText, onBlur }: PlaceAutocompleteFieldProps) {
-  const { options, setQuery, error: placesError, select, abortSelection } = usePlaceAutocomplete(onSelect);
+export function PlaceAutocompleteField({ label, value, maxLength, onInput, onSelect, disabled = false, error, helperText, onBlur, scope }: PlaceAutocompleteFieldProps) {
+  const { options, setQuery, error: placesError, select, abortSelection } = usePlaceAutocomplete(onSelect, scope);
   return <>
     <Autocomplete freeSolo options={options} filterOptions={(items) => items}
       getOptionLabel={(item) => typeof item === "string" ? item : item.label}

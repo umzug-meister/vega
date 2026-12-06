@@ -10,6 +10,7 @@ import {
   Typography,
 } from "@mui/material";
 import {
+  filledPlaceAddressParts,
   ORDER_ADDRESS_LIFT_TYPES,
   ORDER_ADDRESS_MOVEMENT_OBJECTS,
 } from "@vega/domain";
@@ -56,8 +57,9 @@ export function AddressFields({
         label="Adresse"
         value={value.street}
         maxLength={160}
+        scope="address"
         onInput={(street) => onChange({ street })}
-        onSelect={onChange}
+        onSelect={(address) => onChange(filledPlaceAddressParts(address))}
         onBlur={() => onRouteFieldBlur?.()}
       />
       <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>

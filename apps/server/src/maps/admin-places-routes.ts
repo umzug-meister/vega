@@ -2,11 +2,13 @@ import { Router } from "express";
 import type { AppConfig } from "../config.js";
 import { clientAbortSignal } from "./provider-request.js";
 import {
+  ADDRESS_PLACE_TYPES,
   autocompletePlaces,
   fetchPlaceAddress,
   handlePlacesError,
   isAutocompleteInput,
   isPlaceId,
+  isPlaceScope,
   isSessionToken,
   requirePlacesKey,
   STAFF_REGION_CODES,
@@ -31,13 +33,13 @@ export function createAdminPlacesRouter(config: AppConfig) {
     res.setHeader("Cache-Control", "no-store");
     const apiKey = requirePlacesKey(config, res, STAFF_MESSAGES.unavailable);
     if (!apiKey) return;
-    const { input, sessionToken } = req.body ?? {};
-    if (!isAutocompleteInput(input) || !isSessionToken(sessionToken)) {
+    const { input, sessionToken, scope } = req.body ?? {};
+    if (!isAutocompleteInput(input) || !isSessionToken(sessionToken) || !isPlaceScope(scope)) {
       res.status(400).json({ error: { code: "INVALID_ADDRESS_QUERY", message: "Ungültige Adresssuche." } });
       return;
     }
     try {
-      res.json({ data: await autocompletePlaces(apiKey, input, sessionToken, STAFF_REGION_CODES, clientAbortSignal(res)) });
+      res.json({ data: await autocompletePlaces(apiKey, input, sessionToken, STAFF_REGION_CODES, clientAbortSignal(res), scope === "address" ? ADDRESS_PLACE_TYPES : undefined) });
     } catch (error) { handlePlacesError(error, req, res, next, STAFF_MESSAGES.autocomplete); }
   });
 

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   berlinCalendarDate,
+  filledPlaceAddressParts,
   isValidEmailAddress,
   QUICK_BOX_RANGES,
   QUICK_FURNITURE_AMOUNTS,
@@ -35,6 +36,7 @@ import { Column, DismantlingFields, Field, quickFollowUpSx, SwitchField, visuall
 import { floors, liftTypes, newSpecialItem, specialItemsError, specialText, type FormDraft } from "./form-model.js";
 import { SelectField } from "./SelectField.js";
 import { SpecialItems } from "./SpecialItems.js";
+import { StreetAutocomplete } from "./StreetAutocomplete.js";
 import { request } from "./api.js";
 import type { StepProps } from "./MovingSteps.js";
 
@@ -80,19 +82,28 @@ function assemblyText(draft: FormDraft, quick: QuickDraft) {
   ].filter(Boolean).join("\n");
 }
 
-function quickError(draft: FormDraft, quick: QuickDraft, config: CustomerFormConfig): string | null {
+const hasHouseNumber = (street: string) => /.{1,50}\d.{0,5}/u.test(street.trim());
+const roomsInRange = (rooms: string | undefined) => {
+  const count = Number(rooms);
+  return Boolean(rooms) && Number.isFinite(count) && count >= 1 && count <= 100;
+};
+const quickDateValid = (draft: FormDraft) => {
   const date = draft.dateFixed ? draft.movingDate : draft.dateFrom;
-  if (!date || date < berlinCalendarDate() || (!draft.dateFixed && (!draft.dateTo || draft.dateTo < date)))
+  return Boolean(date) && date >= berlinCalendarDate() &&
+    (draft.dateFixed || (Boolean(draft.dateTo) && draft.dateTo >= date));
+};
+
+function quickError(draft: FormDraft, quick: QuickDraft, config: CustomerFormConfig): string | null {
+  if (!quickDateValid(draft))
     return "Bitte geben Sie einen gültigen heutigen oder zukünftigen Termin oder Zeitraum an.";
   for (const [label, address] of [["Auszug", draft.from], ["Einzug", draft.to]] as const) {
-    if (!/.{1,50}\d.{0,5}/u.test(address.street.trim()) || !address.postalCode.trim() || !address.city.trim())
+    if (!hasHouseNumber(address.street) || !address.postalCode.trim() || !address.city.trim())
       return `Bitte geben Sie Straße, Hausnummer, PLZ und Ort für den ${label} an.`;
     if (!address.floor) return `Bitte wählen Sie das Stockwerk für den ${label}.`;
     if (!liftTypes.some((type) => type === address.liftType))
       return `Bitte wählen Sie den Aufzug für den ${label}.`;
   }
-  const rooms = Number(draft.from.roomsNumber);
-  if (!draft.from.roomsNumber || !Number.isFinite(rooms) || rooms < 1 || rooms > 100)
+  if (!roomsInRange(draft.from.roomsNumber))
     return "Bitte geben Sie eine Zimmeranzahl zwischen 1 und 100 ein.";
   if (draft.from.demontage) {
     for (const [value, max] of [[draft.from.kitchenWidth, 1000], [draft.from.bedNumber, 500], [draft.from.wardrobeWidth, 1000]] as const) {
@@ -244,6 +255,7 @@ export function QuickForm({ draft, setDraft, onBack }: Pick<StepProps, "draft" |
   const [configError, setConfigError] = useState("");
   const [retry, setRetry] = useState(0);
   const [error, setError] = useState("");
+  const [attempted, setAttempted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [orderNumber, setOrderNumber] = useState<number | null>(null);
   const submitLock = useRef(false);
@@ -267,12 +279,17 @@ export function QuickForm({ draft, setDraft, onBack }: Pick<StepProps, "draft" |
     setError(message);
     requestAnimationFrame(() => errorRef.current?.focus());
   };
+  // Nach einem gescheiterten Absenden bleibt ein ungültiges Feld markiert, bis sein Wert gültig ist.
+  const invalid = (failed: boolean) => attempted && failed;
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!config || submitLock.current) return;
     const quick = { contactMethod, volume, boxes, assemblyDetails, assemblySelections, heavyPresets };
     const message = quickError(draft, quick, config);
-    if (message) return showError(message);
+    if (message) {
+      setAttempted(true);
+      return showError(message);
+    }
     submitLock.current = true;
     setSubmitting(true);
     setError("");
@@ -280,10 +297,7 @@ export function QuickForm({ draft, setDraft, onBack }: Pick<StepProps, "draft" |
       const payload = createQuickPayload(draft, quick);
       const result = await request<{ orderNumber: number }>("/api/public/orders", payload);
       setOrderNumber(result.orderNumber);
-      if (config.successUrl)
-        window.location.assign(config.successUrl);
-      else
-        rootRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      rootRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
     } catch (reason) {
       showError(reason instanceof Error ? reason.message : "Die Anfrage konnte nicht gesendet werden. Ihre Eingaben bleiben erhalten.");
     } finally {
@@ -308,7 +322,8 @@ export function QuickForm({ draft, setDraft, onBack }: Pick<StepProps, "draft" |
               <Typography id="quick-when" component="h2" variant="h4" color="primary">Wann?</Typography>
               <Divider sx={{ mt: 1.5 }} />
             </Box>
-            <MovingDateFields draft={draft} setDraft={setDraft} alignFixedDate="start" compact today={berlinCalendarDate()} />
+            <MovingDateFields draft={draft} setDraft={setDraft} alignFixedDate="start" compact today={berlinCalendarDate()}
+              error={invalid(!quickDateValid(draft))} />
           </Column>
         </Box>
         {(["from", "to"] as const).map((path) => (
@@ -319,28 +334,31 @@ export function QuickForm({ draft, setDraft, onBack }: Pick<StepProps, "draft" |
                 <Divider sx={{ mt: 1.5 }} />
               </Box>
               <Grid container spacing={2}>
-                <Grid size={12}>
-                  <Field required label="Straße und Hausnummer" value={draft[path].street}
-                    autoComplete={`section-${path} street-address`}
-                    slotProps={{ htmlInput: { maxLength: 160 } }}
-                    onChange={(event) => address(path, { street: event.target.value })} />
-                </Grid>
+                <StreetAutocomplete street={draft[path].street} autocomplete={config?.placesAvailable === true}
+                  autoComplete={`section-${path} street-address`} maxLength={160}
+                  error={invalid(!hasHouseNumber(draft[path].street))}
+                  onInput={(street) => address(path, { street })}
+                  onSelect={(result) => address(path, filledPlaceAddressParts(result))} />
                 <Grid size={{ xs: 12, sm: 4 }}>
                   <Field required label="PLZ" value={draft[path].postalCode}
+                    error={invalid(!draft[path].postalCode.trim())}
                     autoComplete={`section-${path} postal-code`}
                     slotProps={{ htmlInput: { inputMode: "numeric", maxLength: 16 } }}
                     onChange={(event) => address(path, { postalCode: event.target.value })} />
                 </Grid>
                 <Grid size={{ xs: 12, sm: 8 }}>
                   <Field required label="Ort" value={draft[path].city}
+                    error={invalid(!draft[path].city.trim())}
                     autoComplete={`section-${path} address-level2`}
                     slotProps={{ htmlInput: { maxLength: 100 } }}
                     onChange={(event) => address(path, { city: event.target.value })} />
                 </Grid>
               </Grid>
               <SelectField label="Stockwerk" value={draft[path].floor} options={floors}
+                error={invalid(!draft[path].floor)}
                 onChange={(floor) => address(path, { floor })} />
               <SelectField label="Aufzug" value={draft[path].liftType} options={liftTypes}
+                error={invalid(!liftTypes.some((type) => type === draft[path].liftType))}
                 onChange={(liftType) => address(path, { liftType })} />
               {path === "from" && (
                 <>
@@ -348,6 +366,7 @@ export function QuickForm({ draft, setDraft, onBack }: Pick<StepProps, "draft" |
                   <Grid container spacing={2}>
                     <Grid size={{ xs: 12, sm: 6 }}>
                       <Field required label="Anzahl der Zimmer" type="number" value={draft.from.roomsNumber ?? ""}
+                        error={invalid(!roomsInRange(draft.from.roomsNumber))}
                         slotProps={{ htmlInput: { min: 1, max: 100 } }}
                         onChange={(event) => address("from", { roomsNumber: event.target.value })} />
                     </Grid>
@@ -426,6 +445,13 @@ export function QuickForm({ draft, setDraft, onBack }: Pick<StepProps, "draft" |
               <Divider sx={{ mt: 1.5 }} />
             </Box>
             <ContactFields draft={draft} setDraft={setDraft} contactRequired={false}
+              errors={{
+                name: invalid(!draft.customer.firstName.trim() || !draft.customer.lastName.trim()),
+                email: contactMethod === "email" &&
+                  invalid(!draft.customer.email.trim() || !isValidEmailAddress(draft.customer.email.trim())),
+                phone: contactMethod === "whatsapp" &&
+                  invalid(!draft.customer.phone.trim() || !/[0-9]{3}/u.test(draft.customer.phone)),
+              }}
               preferredContact={contactMethod === "email" ? "email" : "phone"} phoneLabel="Telefon / WhatsApp"
               afterName={
                 <FormControl component="fieldset" fullWidth>

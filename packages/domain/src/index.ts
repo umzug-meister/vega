@@ -8,6 +8,7 @@ export {
   MAX_INVOICE_SEQUENCE_VALUE,
 } from "./invoice-number.js";
 export { isValidEmailAddress } from "./email.js";
+export { filledPlaceAddressParts, type PlaceAddressParts } from "./place-address.js";
 export type {
   SetupVariableDto,
   SetupInfoDto,

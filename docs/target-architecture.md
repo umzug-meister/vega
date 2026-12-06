@@ -399,6 +399,9 @@ Alle Rechte werden im Backend geprüft. `Admin` hat alle Rechte; `Kundenberater`
 - Einzige öffentliche Google-Ausnahme: `POST /api/customer-form/places/autocomplete` und
   `POST /api/customer-form/places/address` (DE/AT-Filter, Session-Token, Antwortprojektion auf
   `street`/`postalCode`/`city`, Rate-Limit, `Cache-Control: no-store`, manueller Fallback).
+  Mit `scope: "address"` beschränkt der Autocomplete-Aufruf die Vorschläge auf Straßen, Adressen
+  und Gebäude (`route`, `street_address`, `premise`); die Adressfelder des Kundenformulars nutzen das.
+  Leere Teile eines Ergebnisses überschreiben keine bereits eingegebenen Felder.
   Kein generischer Google-Proxy, kein Place-Speicher, kein öffentlicher Order-Read.
 - `admin` Router verlangen gültige Better-Auth-Session plus Rollen-/Capability-Check.
 - Die Streckenberechnung unter `/api/admin/routes` (Depot → 1–4 Umzugsadressen → Depot,

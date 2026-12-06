@@ -4,11 +4,13 @@ import { consumePublicApiRateLimit } from "./public-rate-limit.js";
 import { customerFormSettings, getAppSettings } from "./settings/settings-service.js";
 import { clientAbortSignal } from "./maps/provider-request.js";
 import {
+  ADDRESS_PLACE_TYPES,
   autocompletePlaces,
   fetchPlaceAddress,
   handlePlacesError,
   isAutocompleteInput,
   isPlaceId,
+  isPlaceScope,
   isSessionToken,
   PUBLIC_REGION_CODES,
   requirePlacesKey,
@@ -45,13 +47,13 @@ export function createCustomerFormRouter(config: AppConfig) {
   router.post("/places/autocomplete", async (req, res, next) => {
     const apiKey = requirePlacesKey(config, res, PUBLIC_MESSAGES.unavailable);
     if (!apiKey) return;
-    const { input, sessionToken } = req.body ?? {};
-    if (!isAutocompleteInput(input) || !isSessionToken(sessionToken)) {
+    const { input, sessionToken, scope } = req.body ?? {};
+    if (!isAutocompleteInput(input) || !isSessionToken(sessionToken) || !isPlaceScope(scope)) {
       res.status(400).json({ error: { code: "INVALID_ADDRESS_QUERY", message: "Ungültige Adresssuche." } });
       return;
     }
     try {
-      res.json({ data: await autocompletePlaces(apiKey, input, sessionToken, PUBLIC_REGION_CODES, clientAbortSignal(res)) });
+      res.json({ data: await autocompletePlaces(apiKey, input, sessionToken, PUBLIC_REGION_CODES, clientAbortSignal(res), scope === "address" ? ADDRESS_PLACE_TYPES : undefined) });
     } catch (error) { handlePlacesError(error, req, res, next, PUBLIC_MESSAGES.autocomplete); }
   });
   router.post("/places/address", async (req, res, next) => {
