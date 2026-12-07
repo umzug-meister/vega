@@ -271,13 +271,10 @@ export interface CreateOrderInput {
   dateFixed?: boolean;
   orderSource?:
     | "schnell"
-    | "express"
     | "individuelle"
-    | "Moebelliste"
-    | "UmzugRuckZuck"
     | "check24"
     | "umzugruckzuck.de"
-    | "umzugruckzuck24.de";
+    | "gemini";
   note?: string;
   costsAssumption?: boolean;
 }
