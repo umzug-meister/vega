@@ -357,6 +357,8 @@ ausdrücklich übersprungen werden:
 VITE_SKIP_STEP_VALIDATION=true npm run dev --workspace @vega/customer-form-v2 -- --port 5187
 ```
 
+Der Root-Befehl `npm run dev` startet ebenfalls V2 als Kundenformular.
+
 Die Option gilt nur für den Vite-Dev-Server im Modus `development`, nicht für
 Builds. Die Validierung beim Absenden und im Backend bleibt aktiv. Nach Änderung
 der Variable muss der Dev-Server neu gestartet werden.

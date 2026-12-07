@@ -185,8 +185,8 @@ export function MovingStep({
             options={liftTypes}
             onChange={(liftType) => update({ liftType })}
           />
-          {toggle("isAltbau", "Altbau")}
-          {!departure && toggle("hasLoft", "Dachboden")}
+          {toggle("isAltbau", "Ist das Gebäude ein Altbau?")}
+          {!departure && toggle("hasLoft", "Gibt es einen Dachboden?")}
         </>
       )}
       {departure && (
@@ -227,9 +227,9 @@ export function MovingStep({
             onChange={(area) => update({ area })}
           />
           <Heading>weitere Räumlichkeiten</Heading>
-          {toggle("hasBasement", "Keller")}
-          {toggle("hasLoft", "Dachboden")}
-          {toggle("hasGarage", "Garage")}
+          {toggle("hasBasement", "Gibt es einen Keller?")}
+          {toggle("hasLoft", "Gibt es einen Dachboden?")}
+          {toggle("hasGarage", "Gibt es eine Garage?")}
         </>
       )}
       <Heading>gewünschte Leistungen</Heading>

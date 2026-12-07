@@ -19,7 +19,7 @@
     "dev": "concurrently --kill-others --names server,admin,form --prefix-colors cyan,magenta,green \"npm:dev:server\" \"npm:dev:admin\" \"npm:dev:form\"",
     "dev:server": "npm run dev --workspace @vega/server",
     "dev:admin": "npm run dev --workspace @vega/admin",
-    "dev:form": "npm run dev --workspace @vega/customer-form-v1",
+    "dev:form": "npm run dev --workspace @vega/customer-form-v2",
     "db:up": "docker compose up -d db",
     "db:down": "docker compose stop db",
     "db:status": "docker compose ps db",

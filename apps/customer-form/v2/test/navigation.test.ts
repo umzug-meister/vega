@@ -235,6 +235,12 @@ test("selection opens both forms and preserves drafts when returning", async (co
   const toStreet = dom.container.querySelector<HTMLInputElement>('input[autocomplete="section-to street-address"]');
   assert.ok(fromStreet);
   assert.ok(toStreet);
+  const addressHeading = [...dom.container.querySelectorAll("h3")].find((item) => item.textContent === "Adresse");
+  assert.ok(addressHeading);
+  assert.ok(addressHeading.compareDocumentPosition(fromStreet) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING);
+  const detailHeadings = [...dom.container.querySelectorAll("h3")].map((item) => item.textContent);
+  assert.ok(detailHeadings.includes("Details zum Auszugsort"));
+  assert.ok(detailHeadings.includes("Details zum Einzugsort"));
   await dom.input(fromStreet, "Altstraße 1");
   await dom.input(toStreet, "Neustraße 2");
   const volume = [...dom.container.querySelectorAll("button")].find((item) =>

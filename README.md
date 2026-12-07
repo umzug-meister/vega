@@ -17,7 +17,7 @@ npm run dev
 ```
 
 - Admin: <http://127.0.0.1:5173/>
-- Kundenformular: <http://127.0.0.1:5174/customer-form/>
+- Kundenformular V2: <http://127.0.0.1:5174/customer-form/>
 - API/Health: <http://127.0.0.1:3000/health>
 
 ## Prüfen und bauen

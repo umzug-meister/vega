@@ -111,14 +111,31 @@ export function Section({
     </Column>
   );
 }
+export function SubHeading({
+  children,
+  level = 3,
+  align,
+}: PropsWithChildren<{ level?: 3 | 4; align?: "right" }>) {
+  return (
+    <Typography
+      component={`h${level}`}
+      variant="h6"
+      align={align}
+      color="primary"
+      sx={{ fontWeight: 500 }}
+    >
+      {children}
+    </Typography>
+  );
+}
 export function Heading({
   children,
   level = 3,
 }: PropsWithChildren<{ level?: 3 | 4 }>) {
   return (
-    <Typography component={`h${level}`} variant="h5" align="right" color="primary">
+    <SubHeading level={level} align="right">
       {children}
-    </Typography>
+    </SubHeading>
   );
 }
 export function Info({ children }: PropsWithChildren) {
