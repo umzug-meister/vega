@@ -32,7 +32,7 @@ import RadioButtonChecked from "@mui/icons-material/RadioButtonChecked";
 import RadioButtonUnchecked from "@mui/icons-material/RadioButtonUnchecked";
 import WhatsApp from "@mui/icons-material/WhatsApp";
 import { ContactFields, MovingDateFields } from "./ContactStep.js";
-import { Column, DismantlingFields, Field, quickFollowUpSx, SwitchField, visuallyHiddenSx } from "./components.js";
+import { Column, DismantlingFields, Field, quickFollowUpSx, SubHeading, SwitchField, visuallyHiddenSx } from "./components.js";
 import { floors, liftTypes, newSpecialItem, specialItemsError, specialText, type FormDraft } from "./form-model.js";
 import { SelectField } from "./SelectField.js";
 import { SpecialItems } from "./SpecialItems.js";
@@ -327,6 +327,9 @@ export function QuickForm({ draft, setDraft, onBack }: Pick<StepProps, "draft" |
                 <Divider sx={{ mt: 1.5 }} />
               </Box>
               <Grid container spacing={2}>
+                <Grid size={{ xs: 12 }}>
+                  <SubHeading>Adresse</SubHeading>
+                </Grid>
                 <StreetAutocomplete street={draft[path].street} autocomplete={config?.placesAvailable === true}
                   autoComplete={`section-${path} street-address`} maxLength={160}
                   error={invalid(!hasHouseNumber(draft[path].street))}
@@ -347,6 +350,7 @@ export function QuickForm({ draft, setDraft, onBack }: Pick<StepProps, "draft" |
                     onChange={(event) => address(path, { city: event.target.value })} />
                 </Grid>
               </Grid>
+              <SubHeading>{path === "from" ? "Details zum Auszugsort" : "Details zum Einzugsort"}</SubHeading>
               <SelectField label="Stockwerk" value={draft[path].floor} options={floors}
                 error={invalid(!draft[path].floor)}
                 onChange={(floor) => address(path, { floor })} />
@@ -355,7 +359,11 @@ export function QuickForm({ draft, setDraft, onBack }: Pick<StepProps, "draft" |
                 onChange={(liftType) => address(path, { liftType })} />
               {path === "from" && (
                 <>
-                  <Typography component="h3" variant="h5" color="primary">Was wird transportiert?</Typography>
+                  <SwitchField compact label="Ist das Gebäude ein Altbau?" value={Boolean(draft.from.isAltbau)} onChange={(isAltbau) => address("from", { isAltbau })} />
+                  <SwitchField compact label="Gibt es einen Dachboden?" value={Boolean(draft.from.hasLoft)} onChange={(hasLoft) => address("from", { hasLoft })} />
+                  <SwitchField compact label="Gibt es eine Garage?" value={Boolean(draft.from.hasGarage)} onChange={(hasGarage) => address("from", { hasGarage })} />
+                  <SwitchField compact label="Gibt es einen Keller?" value={Boolean(draft.from.hasBasement)} onChange={(hasBasement) => address("from", { hasBasement })} />
+                  <SubHeading>Was wird transportiert?</SubHeading>
                   <Grid container spacing={2}>
                     <Grid size={{ xs: 12, sm: 6 }}>
                       <Field required label="Anzahl der Zimmer" type="number" value={draft.from.roomsNumber ?? ""}
@@ -387,7 +395,7 @@ export function QuickForm({ draft, setDraft, onBack }: Pick<StepProps, "draft" |
                       {QUICK_BOX_RANGES.map((option) => <FormControlLabel key={option} value={option} control={<Radio />} label={option} />)}
                     </RadioGroup>
                   </FormControl>
-                  <Typography component="h3" variant="h5" color="primary">Welche Arbeiten werden benötigt?</Typography>
+                  <SubHeading>Welche Arbeiten werden benötigt?</SubHeading>
                   <SwitchField compact label="Demontage" value={Boolean(draft.from.demontage)} onChange={(demontage) => address("from", { demontage })} />
                   {draft.from.demontage && <Box sx={quickFollowUpSx}><DismantlingFields address={draft.from} update={(patch) => address("from", patch)} showKitchenNotice={false} /></Box>}
                   <SwitchField compact label="Einpackservice (Umzugsgut in Kartons einpacken)" value={Boolean(draft.from.packservice)} onChange={(packservice) => address("from", { packservice })} />
@@ -443,7 +451,7 @@ export function QuickForm({ draft, setDraft, onBack }: Pick<StepProps, "draft" |
                 email: invalid(!draft.customer.email.trim() || !isValidEmailAddress(draft.customer.email.trim())),
                 phone: invalid(!draft.customer.phone.trim() || !/[0-9]{3}/u.test(draft.customer.phone)),
               }} />
-            <Typography component="h3" variant="h5" color="primary">Haben wir etwas vergessen?</Typography>
+            <SubHeading>Haben wir etwas vergessen?</SubHeading>
             <Field label="Weitere Details" multiline minRows={3} value={draft.note} slotProps={{ htmlInput: { maxLength: 5000 } }} onChange={(event) => update({ note: event.target.value })} />
             {!config?.privacyUrl && config && <Alert severity="error">Die Datenschutzerklärung ist noch nicht konfiguriert. Das Formular kann derzeit nicht abgesendet werden.</Alert>}
             <FormControlLabel
