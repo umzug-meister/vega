@@ -48,6 +48,7 @@ const ORDER_SOURCES = [
   "check24",
   "umzugruckzuck.de",
   "umzugruckzuck24.de",
+  "gemini",
 ] as const;
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -448,12 +449,12 @@ function validateFurniture(
         rawItem.catalogId === undefined
           ? undefined
           : numeric(
-              rawItem,
-              "catalogId",
-              `details.furniture.items.${index}.catalogId`,
-              issues,
-              { required: true, max: 2_147_483_647 },
-            );
+            rawItem,
+            "catalogId",
+            `details.furniture.items.${index}.catalogId`,
+            issues,
+            { required: true, max: 2_147_483_647 },
+          );
       if (
         catalogId !== undefined &&
         (!Number.isInteger(catalogId) || catalogId < 1)
@@ -566,12 +567,12 @@ function validateExtras(
         rawService.unitPrice === undefined
           ? undefined
           : numeric(
-              rawService,
-              "unitPrice",
-              `details.extras.services.${index}.unitPrice`,
-              issues,
-              { max: 1_000_000 },
-            );
+            rawService,
+            "unitPrice",
+            `details.extras.services.${index}.unitPrice`,
+            issues,
+            { max: 1_000_000 },
+          );
       if (!allowStaffPricing && unitPrice !== undefined) {
         issues.push({
           field: `details.extras.services.${index}.unitPrice`,
@@ -584,12 +585,12 @@ function validateExtras(
         rawService.catalogId === undefined
           ? undefined
           : numeric(
-              rawService,
-              "catalogId",
-              `details.extras.services.${index}.catalogId`,
-              issues,
-              { required: true, max: 2_147_483_647 },
-            );
+            rawService,
+            "catalogId",
+            `details.extras.services.${index}.catalogId`,
+            issues,
+            { required: true, max: 2_147_483_647 },
+          );
       if (
         catalogId !== undefined &&
         (!Number.isInteger(catalogId) || catalogId < 1)
@@ -681,9 +682,9 @@ function validateBasis(
     value.offerId === undefined
       ? undefined
       : numeric(value, "offerId", "details.basis.offerId", issues, {
-          required: true,
-          max: 2_147_483_647,
-        });
+        required: true,
+        max: 2_147_483_647,
+      });
   if (offerId !== undefined && (!Number.isInteger(offerId) || offerId < 1))
     issues.push({
       field: "details.basis.offerId",
@@ -758,32 +759,32 @@ function validateConditions(
       rawCondition.quantity === undefined
         ? undefined
         : numeric(
-            rawCondition,
-            "quantity",
-            `details.conditions.${index}.quantity`,
-            issues,
-            { max: 100_000 },
-          );
+          rawCondition,
+          "quantity",
+          `details.conditions.${index}.quantity`,
+          issues,
+          { max: 100_000 },
+        );
     const unitPrice =
       rawCondition.unitPrice === undefined
         ? undefined
         : numeric(
-            rawCondition,
-            "unitPrice",
-            `details.conditions.${index}.unitPrice`,
-            issues,
-            { max: 1_000_000 },
-          );
+          rawCondition,
+          "unitPrice",
+          `details.conditions.${index}.unitPrice`,
+          issues,
+          { max: 1_000_000 },
+        );
     const rawAmount = rawCondition.amount;
     const submittedAmount =
       typeof rawAmount === "number" &&
-      Number.isFinite(rawAmount) &&
-      Math.abs(rawAmount) <= 10_000_000
+        Number.isFinite(rawAmount) &&
+        Math.abs(rawAmount) <= 10_000_000
         ? rawAmount
         : (issues.push({
-            field: `details.conditions.${index}.amount`,
-            message: "Bitte geben Sie einen gültigen Betrag ein.",
-          }),
+          field: `details.conditions.${index}.amount`,
+          message: "Bitte geben Sie einen gültigen Betrag ein.",
+        }),
           undefined);
     const amount =
       quantity !== undefined && unitPrice !== undefined
@@ -809,12 +810,12 @@ function validateConditions(
       rawKind === undefined
         ? undefined
         : typeof rawKind === "string" &&
-            allowedKinds.includes(rawKind as (typeof allowedKinds)[number])
+          allowedKinds.includes(rawKind as (typeof allowedKinds)[number])
           ? (rawKind as NonNullable<OrderConditionInput["kind"]>)
           : (issues.push({
-              field: `details.conditions.${index}.kind`,
-              message: "Ungültige Konditionsart.",
-            }),
+            field: `details.conditions.${index}.kind`,
+            message: "Ungültige Konditionsart.",
+          }),
             undefined);
     if (
       amount !== undefined &&
@@ -897,9 +898,9 @@ function validateDetails(
       : rawDistanceSource === "manual" || rawDistanceSource === "route"
         ? rawDistanceSource
         : (issues.push({
-            field: "details.distanceSource",
-            message: "Ungültige Entfernungsquelle.",
-          }),
+          field: "details.distanceSource",
+          message: "Ungültige Entfernungsquelle.",
+        }),
           undefined);
   const rawRouteSnapshot = value.routeSnapshot;
   let routeSnapshot: OrderDetailsInput["routeSnapshot"];
@@ -1033,20 +1034,20 @@ function validateDetails(
     value.secondaryFrom === undefined
       ? undefined
       : validateAddress(
-          value.secondaryFrom,
-          "details.secondaryFrom",
-          issues,
-          allowIncomplete,
-        );
+        value.secondaryFrom,
+        "details.secondaryFrom",
+        issues,
+        allowIncomplete,
+      );
   const secondaryTo =
     value.secondaryTo === undefined
       ? undefined
       : validateAddress(
-          value.secondaryTo,
-          "details.secondaryTo",
-          issues,
-          allowIncomplete,
-        );
+        value.secondaryTo,
+        "details.secondaryTo",
+        issues,
+        allowIncomplete,
+      );
   const furniture = validateFurniture(value.furniture, issues);
   const extras = validateExtras(value.extras, issues, allowStaffPricing);
   const basis = validateBasis(value.basis, issues, allowStaffPricing);
@@ -1074,7 +1075,8 @@ function validateDetails(
       if (fromLift === undefined) issues.push({ field: "details.quick.fromLift", message: "Bitte geben Sie den Aufzug beim Auszug an." });
       if (toLift === undefined) issues.push({ field: "details.quick.toLift", message: "Bitte geben Sie den Aufzug beim Einzug an." });
       if (furnitureAmount && boxRange && fromLift !== undefined && toLift !== undefined)
-        quick = { furnitureAmount, boxRange, fromLift, toLift, assemblyDetails,
+        quick = {
+          furnitureAmount, boxRange, fromLift, toLift, assemblyDetails,
           ...(contactMethod === "email" || contactMethod === "whatsapp" ? { contactMethod } : {}),
         };
     }
@@ -1520,8 +1522,8 @@ export function validateCustomerFormInput(
   if (!quick && input.details?.quick)
     issues.push({ field: "details.quick", message: "Diese Angaben gehören nur zur schnellen Anfrage." });
   const addresses = input.to
-    ? ([ ["from", input.from], ["to", input.to] ] as const)
-    : ([ ["from", input.from] ] as const);
+    ? ([["from", input.from], ["to", input.to]] as const)
+    : ([["from", input.from]] as const);
   for (const [key, address] of addresses) {
     const quickLift = key === "from" ? input.details?.quick?.fromLift : input.details?.quick?.toLift;
     if (quick && address.liftType && quickLift !== undefined && (address.liftType !== "kein Aufzug") !== quickLift)

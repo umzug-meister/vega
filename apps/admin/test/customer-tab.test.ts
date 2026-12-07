@@ -82,6 +82,7 @@ test("order source menu omits legacy Express, furniture-list and Umzug Ruck Zuck
     ].map((option) => option.textContent?.trim() ?? "");
     assert.deepEqual(optionLabels, [
       "individuelle",
+      "gemini",
       "CHECK24",
       "umzugruckzuck.de",
       "schnell",
