@@ -48,7 +48,7 @@ test("quick assembly submits only selected options still available for dismantli
   draft.to.liftType = "kein Aufzug";
   draft.to.montage = true;
   const quick = {
-    contactMethod: "email" as const, volume: "Ein Teil der Einrichtung", boxes: "21-40",
+    volume: "Ein Teil der Einrichtung", boxes: "21-40",
     assemblyDetails: "Regal", assemblySelections: { beds: true, wardrobes: true },
     heavyPresets: { Klavier: false, Tresor: false },
   };
@@ -458,19 +458,10 @@ test("quick request submits losslessly after validation and retains input after 
   await dom.input(dom.container.querySelector<HTMLInputElement>('input[autocomplete="given-name"]')!, "Ada");
   await dom.input(dom.container.querySelector<HTMLInputElement>('input[autocomplete="family-name"]')!, "Beispiel");
   const email = dom.container.querySelector<HTMLInputElement>('input[autocomplete="email"]')!;
-  const lastName = dom.container.querySelector<HTMLInputElement>('input[autocomplete="family-name"]')!;
-  const contactChoice = dom.container.querySelector('[role="group"][aria-label="Kontakt über"]')!;
-  const emailChoice = contactChoice.querySelector<HTMLButtonElement>('button[value="email"]')!;
-  const whatsappChoice = contactChoice.querySelector<HTMLButtonElement>('button[value="whatsapp"]')!;
-  assert.ok(lastName.compareDocumentPosition(contactChoice) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING);
-  assert.ok(contactChoice.compareDocumentPosition(email) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING);
+  const phone = dom.container.querySelector<HTMLInputElement>('input[autocomplete="tel"]')!;
+  assert.equal(dom.container.querySelector('[aria-label="Kontakt über"]'), null);
   assert.equal(email.required, true);
-  assert.equal(emailChoice.getAttribute("aria-pressed"), "true");
-  assert.ok(emailChoice.querySelector('[data-testid="EmailOutlinedIcon"]'));
-  assert.ok(emailChoice.querySelector('[data-testid="RadioButtonCheckedIcon"][aria-hidden="true"]'));
-  assert.ok(whatsappChoice.querySelector('[data-testid="RadioButtonUncheckedIcon"][aria-hidden="true"]'));
-  assert.ok(whatsappChoice.querySelector('[data-testid="WhatsAppIcon"]'));
-  assert.equal(dom.container.querySelector('input[autocomplete="tel"]'), null);
+  assert.equal(phone.required, true);
   assert.ok(!dom.container.textContent?.includes("Fotos oder Möbelliste hinzufügen"));
   const note = [...dom.container.querySelectorAll<HTMLTextAreaElement>("textarea")].find((item) => item.labels?.[0]?.textContent?.includes("Weitere Details"))!;
   await dom.input(note, "Ein Sofa");
@@ -478,24 +469,16 @@ test("quick request submits losslessly after validation and retains input after 
   assert.equal(submitted.length, 0);
   assert.ok([...dom.container.querySelectorAll('[role="alert"]')].some((item) => item.textContent?.includes("E-Mail-Adresse")));
   await dom.input(email, "ungültig");
-  await dom.click(whatsappChoice);
-  assert.equal(whatsappChoice.getAttribute("aria-pressed"), "true");
-  assert.ok(whatsappChoice.querySelector('[data-testid="RadioButtonCheckedIcon"][aria-hidden="true"]'));
-  assert.ok(emailChoice.querySelector('[data-testid="RadioButtonUncheckedIcon"][aria-hidden="true"]'));
-  assert.equal(dom.container.querySelector('input[autocomplete="email"]'), null);
-  const phone = dom.container.querySelector<HTMLInputElement>('input[autocomplete="tel"]')!;
-  assert.equal(phone.required, true);
   await dom.click(submit);
-  assert.ok([...dom.container.querySelectorAll('[role="alert"]')].some((item) => item.textContent?.includes("WhatsApp-Nummer")));
+  assert.ok([...dom.container.querySelectorAll('[role="alert"]')].some((item) => item.textContent?.includes("gültige E-Mail-Adresse")));
+  await dom.input(email, "ada@example.test");
+  await dom.click(submit);
+  assert.ok([...dom.container.querySelectorAll('[role="alert"]')].some((item) => item.textContent?.includes("Telefonnummer")));
   await dom.input(phone, "abc");
   await dom.click(submit);
   assert.equal(submitted.length, 0);
   assert.ok([...dom.container.querySelectorAll('[role="alert"]')].some((item) => item.textContent?.includes("gültige Telefonnummer")));
   await dom.input(phone, "089123456");
-  await dom.click(emailChoice);
-  assert.equal(dom.container.querySelector<HTMLInputElement>('input[autocomplete="email"]')?.value, "ungültig");
-  await dom.click(whatsappChoice);
-  assert.equal(dom.container.querySelector<HTMLInputElement>('input[autocomplete="tel"]')?.value, "089123456");
   await dom.click(submit);
   assert.equal(submitted.length, 0);
   assert.ok([...dom.container.querySelectorAll('[role="alert"]')].some((item) => item.textContent?.includes("Datenschutzerklärung")));
@@ -512,12 +495,12 @@ test("quick request submits losslessly after validation and retains input after 
   assert.equal(dom.container.querySelector<HTMLInputElement>('input[autocomplete="given-name"]')?.value, "Ada");
   const payload = submitted[0];
   assert.ok(payload?.details);
-  assert.equal(payload.customer.email, "");
+  assert.equal(payload.customer.email, "ada@example.test");
   assert.equal(payload.customer.phone, "089123456");
   assert.equal(payload.orderSource, "schnell");
   assert.deepEqual(payload.details.quick, {
     furnitureAmount: "Ein Teil der Einrichtung", boxRange: "21-40",
-    fromLift: true, toLift: false, assemblyDetails: "2 Betten\nEin Regal", contactMethod: "whatsapp",
+    fromLift: true, toLift: false, assemblyDetails: "2 Betten\nEin Regal",
   });
   assert.equal(payload.from.liftType, "2 Personen");
   assert.equal(payload.to?.liftType, "kein Aufzug");
@@ -665,6 +648,7 @@ test("quick request keeps its confirmation instead of following the success URL"
   await dom.input(dom.container.querySelector<HTMLInputElement>('input[autocomplete="given-name"]')!, "Ada");
   await dom.input(dom.container.querySelector<HTMLInputElement>('input[autocomplete="family-name"]')!, "Beispiel");
   await dom.input(dom.container.querySelector<HTMLInputElement>('input[autocomplete="email"]')!, "ada@example.test");
+  await dom.input(dom.container.querySelector<HTMLInputElement>('input[autocomplete="tel"]')!, "089123456");
   await dom.click([...dom.container.querySelectorAll("label")]
     .find((item) => item.textContent?.includes("Datenschutzerklärung"))!
     .querySelector('input[type="checkbox"]')!);

@@ -100,16 +100,16 @@ test("customer tab displays the previous public order source", () => {
   assert.match(html, /umzugruckzuck24\.de/u);
 });
 
-test("customer tab displays the preferred contact channel of a quick request", () => {
+test("customer tab hides historical quick request contact preferences", () => {
   const value = createEmptyOrder();
   value.customer.phone = "089 123456";
   value.details.quick = {
     contactMethod: "whatsapp", furnitureAmount: "Ein Teil der Einrichtung",
     boxRange: "21-40", fromLift: true, toLift: false, assemblyDetails: "",
   };
-  const html = renderCustomerTab(value);
-  assert.match(html, /MuiAlert-colorInfo/u);
-  assert.match(html, /Kontakt bevorzugt: WhatsApp · \+49 89123456/u);
+  assert.doesNotMatch(renderCustomerTab(value), /Kontakt bevorzugt/u);
+  value.details.quick.contactMethod = "email";
+  assert.doesNotMatch(renderCustomerTab(value), /Kontakt bevorzugt/u);
 });
 
 test("phone field offers a WhatsApp shortcut with the international number", () => {
@@ -132,17 +132,6 @@ test("phone field disables the WhatsApp shortcut without a usable number", () =>
     /<a[^>]*aria-disabled="true"[^>]*aria-label="WhatsApp-Chat öffnen"[^>]*>/u,
   );
   assert.doesNotMatch(html, /wa\.me/u);
-});
-
-test("customer tab shows the email contact channel of a quick request", () => {
-  const value = createEmptyOrder();
-  value.customer.phone = "089 123456";
-  value.details.quick = {
-    contactMethod: "email", furnitureAmount: "Ein Teil der Einrichtung",
-    boxRange: "21-40", fromLift: true, toLift: false, assemblyDetails: "",
-  };
-  const html = renderCustomerTab(value);
-  assert.match(html, /Kontakt bevorzugt: E-Mail</u);
 });
 
 test("customer cards use wider vertical spacing than horizontal spacing", () => {

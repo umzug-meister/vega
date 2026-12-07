@@ -1481,16 +1481,13 @@ export function validateCustomerFormInput(
   { quick = false, now = new Date() }: { quick?: boolean; now?: Date } = {},
 ): OrderInputIssue[] {
   const issues: OrderInputIssue[] = [];
-  const contactMethod = input.details?.quick?.contactMethod;
-  if (!input.customer.email && (!quick || contactMethod === "email"))
+  if (!input.customer.email)
     issues.push({
       field: "customer.email",
       message: "Die E-Mail-Adresse ist erforderlich.",
     });
-  if (quick && contactMethod === "whatsapp" && !input.customer.phone)
-    issues.push({ field: "customer.phone", message: "Die WhatsApp-Nummer ist erforderlich." });
-  if (quick && !contactMethod)
-    issues.push({ field: "details.quick.contactMethod", message: "Bitte wählen Sie die Kontaktart." });
+  if (quick && !input.customer.phone)
+    issues.push({ field: "customer.phone", message: "Die Telefonnummer ist erforderlich." });
   if (input.privacyAccepted !== true)
     issues.push({
       field: "privacyAccepted",

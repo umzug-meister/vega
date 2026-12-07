@@ -57,7 +57,6 @@ const heavyPresetHints: Record<(typeof heavyPresetNames)[number], string> = { Kl
 type HeavyPresets = Record<(typeof heavyPresetNames)[number], boolean>;
 type AssemblySelections = { beds: boolean; wardrobes: boolean };
 type QuickDraft = {
-  contactMethod: "email" | "whatsapp";
   volume: string;
   boxes: string;
   assemblyDetails: string;
@@ -121,14 +120,14 @@ function quickError(draft: FormDraft, quick: QuickDraft, config: CustomerFormCon
   if (heavyItemsError) return heavyItemsError;
   if (!draft.customer.firstName.trim() || !draft.customer.lastName.trim())
     return "Bitte geben Sie Vor- und Nachnamen an.";
-  if (quick.contactMethod === "email" && !draft.customer.email.trim())
+  if (!draft.customer.email.trim())
     return "Bitte geben Sie Ihre E-Mail-Adresse an.";
-  if (quick.contactMethod === "whatsapp" && !draft.customer.phone.trim())
-    return "Bitte geben Sie Ihre WhatsApp-Nummer an.";
-  if (quick.contactMethod === "whatsapp" && !/[0-9]{3}/u.test(draft.customer.phone))
-    return "Bitte geben Sie eine gültige Telefonnummer ein.";
-  if (quick.contactMethod === "email" && !isValidEmailAddress(draft.customer.email.trim()))
+  if (!isValidEmailAddress(draft.customer.email.trim()))
     return "Bitte geben Sie eine gültige E-Mail-Adresse ein.";
+  if (!draft.customer.phone.trim())
+    return "Bitte geben Sie Ihre Telefonnummer an.";
+  if (!/[0-9]{3}/u.test(draft.customer.phone))
+    return "Bitte geben Sie eine gültige Telefonnummer ein.";
   if (!config.privacyUrl || !draft.privacyAccepted)
     return "Bitte bestätigen Sie die Datenschutzerklärung.";
   return null;
@@ -142,7 +141,6 @@ export function createQuickPayload(draft: FormDraft, quick: QuickDraft): CreateO
   if (!furnitureAmount || !boxRange || !fromLift || !toLift)
     throw new Error("Bitte vervollständigen Sie die Angaben zur schnellen Anfrage.");
   const quickDetails: QuickInquiryDetails = {
-    contactMethod: quick.contactMethod,
     furnitureAmount,
     boxRange,
     fromLift: fromLift !== "kein Aufzug",
@@ -155,11 +153,7 @@ export function createQuickPayload(draft: FormDraft, quick: QuickDraft): CreateO
     specialText(draft.heavyItems, true, true),
   ].filter(Boolean).join("\n");
   return {
-    customer: {
-      ...draft.customer,
-      email: quick.contactMethod === "email" ? draft.customer.email : "",
-      phone: quick.contactMethod === "whatsapp" ? draft.customer.phone : "",
-    },
+    customer: { ...draft.customer },
     from: {
       street: draft.from.street, postalCode: draft.from.postalCode, city: draft.from.city,
       floor: draft.from.floor ?? "", liftType: fromLift, roomsNumber: draft.from.roomsNumber ?? "",
@@ -250,7 +244,6 @@ export function QuickForm({ draft, setDraft, onBack }: Pick<StepProps, "draft" |
   const [boxes, setBoxes] = useState("");
   const [assemblyDetails, setAssemblyDetails] = useState("");
   const [assemblySelections, setAssemblySelections] = useState<AssemblySelections>({ beds: false, wardrobes: false });
-  const [contactMethod, setContactMethod] = useState<"email" | "whatsapp">("email");
   const [config, setConfig] = useState<CustomerFormConfig | null>(null);
   const [configError, setConfigError] = useState("");
   const [retry, setRetry] = useState(0);
@@ -284,7 +277,7 @@ export function QuickForm({ draft, setDraft, onBack }: Pick<StepProps, "draft" |
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!config || submitLock.current) return;
-    const quick = { contactMethod, volume, boxes, assemblyDetails, assemblySelections, heavyPresets };
+    const quick = { volume, boxes, assemblyDetails, assemblySelections, heavyPresets };
     const message = quickError(draft, quick, config);
     if (message) {
       setAttempted(true);
@@ -444,36 +437,12 @@ export function QuickForm({ draft, setDraft, onBack }: Pick<StepProps, "draft" |
               <Typography id="quick-contact" component="h2" variant="h4" color="primary">Kontakt</Typography>
               <Divider sx={{ mt: 1.5 }} />
             </Box>
-            <ContactFields draft={draft} setDraft={setDraft} contactRequired={false}
+            <ContactFields draft={draft} setDraft={setDraft}
               errors={{
                 name: invalid(!draft.customer.firstName.trim() || !draft.customer.lastName.trim()),
-                email: contactMethod === "email" &&
-                  invalid(!draft.customer.email.trim() || !isValidEmailAddress(draft.customer.email.trim())),
-                phone: contactMethod === "whatsapp" &&
-                  invalid(!draft.customer.phone.trim() || !/[0-9]{3}/u.test(draft.customer.phone)),
-              }}
-              preferredContact={contactMethod === "email" ? "email" : "phone"} phoneLabel="Telefon / WhatsApp"
-              afterName={
-                <FormControl component="fieldset" fullWidth>
-                  <FormLabel component="legend">Kontakt über</FormLabel>
-                  <ToggleButtonGroup exclusive color="primary" value={contactMethod} aria-label="Kontakt über"
-                    onChange={(_, value: "email" | "whatsapp" | null) => { if (value !== null) setContactMethod(value); }}
-                    sx={{ ...choiceGroupSx, mt: 1 }}>
-                    {([
-                      { value: "email", label: "E-Mail", Icon: EmailOutlined },
-                      { value: "whatsapp", label: "WhatsApp", Icon: WhatsApp },
-                    ] as const).map(({ value, label, Icon }) => (
-                      <ToggleButton key={value} value={value} sx={{ ...choiceButtonSx, minHeight: 66 }}>
-                        {contactMethod === value
-                          ? <RadioButtonChecked aria-hidden="true" sx={{ flexShrink: 0 }} />
-                          : <RadioButtonUnchecked aria-hidden="true" sx={{ flexShrink: 0 }} />}
-                        <Icon aria-hidden="true" />
-                        <Typography color="text.primary">{label}</Typography>
-                      </ToggleButton>
-                    ))}
-                  </ToggleButtonGroup>
-                </FormControl>
-              } />
+                email: invalid(!draft.customer.email.trim() || !isValidEmailAddress(draft.customer.email.trim())),
+                phone: invalid(!draft.customer.phone.trim() || !/[0-9]{3}/u.test(draft.customer.phone)),
+              }} />
             <Typography component="h3" variant="h5" color="primary">Haben wir etwas vergessen?</Typography>
             <Field label="Weitere Details" multiline minRows={3} value={draft.note} slotProps={{ htmlInput: { maxLength: 5000 } }} onChange={(event) => update({ note: event.target.value })} />
             {!config?.privacyUrl && config && <Alert severity="error">Die Datenschutzerklärung ist noch nicht konfiguriert. Das Formular kann derzeit nicht abgesendet werden.</Alert>}

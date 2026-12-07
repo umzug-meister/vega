@@ -58,12 +58,10 @@ eigenständigen Angaben bleiben im jeweiligen Entwurf erhalten; es erfolgt keine
 dauerhafte Speicherung im Browser. Die einseitige schnelle Kostenschätzung verwendet denselben
 öffentlichen Order-POST mit dem explizit validierten Kennzeichen `schnell`.
 Sie benötigt vollständige Adressen, Stockwerke, Aufzugauswahl, Zimmerzahl,
-qualitative Möbelmenge, Kartonbereich, Termin, Vor- und Nachname, die gewählte
-Kontaktart und die Datenschutzbestätigung. E-Mail ist standardmäßig gewählt
-und erfordert eine E-Mail-Adresse; bei WhatsApp ist eine Telefonnummer
-erforderlich. Im Formular ist nur das gewählte Kontaktfeld sichtbar; Eingaben
-bleiben beim Wechsel erhalten, aber nur das gewählte Kontaktfeld wird
-übermittelt. Die Kontaktwahl ist im Admin-Auftrag sichtbar. Der lange Anfragevertrag bleibt
+qualitative Möbelmenge, Kartonbereich, Termin, Vor- und Nachname, E-Mail,
+Telefonnummer und die Datenschutzbestätigung. Beide Kontaktangaben werden
+übermittelt; eine Kontaktart wird nicht abgefragt oder im Admin-Auftrag
+angezeigt. Der lange Anfragevertrag bleibt
 unverändert; andere öffentliche Quellen werden weiterhin serverseitig auf
 `umzugruckzuck.de` gesetzt. Die Terminauswahl entspricht dem langen Formular.
 Möbelmenge, Kartonbereich, Aufzugangaben sowie Montageangaben

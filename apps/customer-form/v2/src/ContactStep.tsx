@@ -1,11 +1,10 @@
 import { Grid } from "@mui/material";
-import { Fragment, type ReactNode } from "react";
 import { Column, DateField, Field, Section, SwitchField } from "./components.js";
 import { SelectField } from "./SelectField.js";
 import { EMAIL_PATTERN, type FormDraft } from "./form-model.js";
 import type { StepProps } from "./MovingSteps.js";
 
-export function ContactFields({ draft, setDraft, contactRequired = true, preferredContact, phoneLabel = "Telefon", afterName, errors }: Pick<StepProps, "draft" | "setDraft"> & { contactRequired?: boolean; preferredContact?: "email" | "phone"; phoneLabel?: string; afterName?: ReactNode; errors?: { name?: boolean; email?: boolean; phone?: boolean } }) {
+export function ContactFields({ draft, setDraft, errors }: Pick<StepProps, "draft" | "setDraft"> & { errors?: { name?: boolean; email?: boolean; phone?: boolean } }) {
   const customer = (patch: Partial<FormDraft["customer"]>) =>
     setDraft((current) => ({ ...current, customer: { ...current.customer, ...patch } }));
   return (
@@ -18,13 +17,11 @@ export function ContactFields({ draft, setDraft, contactRequired = true, preferr
         </Grid>
         <Grid container spacing={2}>
           {(["firstName", "lastName", "email", "phone"] as const).map((key, index) => (
-            preferredContact && (key === "email" || key === "phone") && key !== preferredContact ? null : (
-            <Fragment key={key}>
-              <Grid size={{ xs: 12, sm: 6 }}>
+              <Grid key={key} size={{ xs: 12, sm: 6 }}>
                 <Field
-                  required={index < 2 || contactRequired || key === preferredContact}
+                  required
                   error={key === "email" ? errors?.email : key === "phone" ? errors?.phone : errors?.name}
-                  label={["Vorname", "Nachname", "E-Mail", phoneLabel][index]}
+                  label={["Vorname", "Nachname", "E-Mail", "Telefon"][index]}
                   value={draft.customer[key]}
                   type={key === "email" ? "email" : key === "phone" ? "tel" : "text"}
                   autoComplete={{ firstName: "given-name", lastName: "family-name", email: "email", phone: "tel" }[key]}
@@ -34,9 +31,6 @@ export function ContactFields({ draft, setDraft, contactRequired = true, preferr
                   onChange={(event) => customer({ [key]: event.target.value })}
                 />
               </Grid>
-              {key === "lastName" && afterName && <Grid size={12} sx={{ py: 2 }}>{afterName}</Grid>}
-            </Fragment>
-            )
           ))}
         </Grid>
       </Column>

@@ -33,7 +33,6 @@ export function quickOrderFixture(): CreateOrderInput {
   const input = orderFixture();
   input.orderSource = "schnell";
   input.movingDate = "2099-11-15";
-  input.customer.phone = "";
   input.from = {
     street: "Teststrasse 1", postalCode: "80331", city: "Muenchen",
     floor: "EG", roomsNumber: "2", demontage: true,
@@ -50,7 +49,6 @@ export function quickOrderFixture(): CreateOrderInput {
   input.privacyAccepted = true;
   input.details = {
     quick: {
-      contactMethod: "email",
       furnitureAmount: "Ein Teil der Einrichtung",
       boxRange: "21-40",
       fromLift: true,

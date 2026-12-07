@@ -16,22 +16,11 @@ test("quick requests require the short contract and preserve qualitative data", 
   assert.deepEqual(validateCustomerFormInput(parsed.value, { quick: true }), []);
   assert.notEqual(validateCustomerFormInput(parsed.value).length, 0);
 
-  const phoneOnly = {
-    ...input,
-    customer: { ...input.customer, email: "", phone: "089123456" },
-    details: { ...input.details!, quick: { ...input.details!.quick!, contactMethod: "whatsapp" as const } },
-  };
-  const parsedPhone = validateOrderCreateInput(phoneOnly, { allowMissingPhone: true });
-  assert.ok(parsedPhone.ok);
-  assert.deepEqual(validateCustomerFormInput(parsedPhone.value, { quick: true }), []);
-  const noContact = { ...parsedPhone.value, customer: { ...parsedPhone.value.customer, phone: "" } };
-  assert.ok(validateCustomerFormInput(noContact, { quick: true }).some((issue) => issue.field === "customer.phone"));
-  assert.ok(validateCustomerFormInput({ ...parsed.value, customer: { ...parsed.value.customer, email: "", phone: "089123456" } }, { quick: true }).some((issue) => issue.field === "customer.email"));
-  assert.ok(validateCustomerFormInput({ ...parsedPhone.value, customer: { ...parsedPhone.value.customer, email: "ada@example.test", phone: "" } }, { quick: true }).some((issue) => issue.field === "customer.phone"));
-  const { contactMethod: _contactMethod, ...oldQuick } = parsed.value.details!.quick!;
-  const oldInput = { ...parsed.value, details: { ...parsed.value.details!, quick: oldQuick } };
+  assert.ok(validateCustomerFormInput({ ...parsed.value, customer: { ...parsed.value.customer, email: "" } }, { quick: true }).some((issue) => issue.field === "customer.email"));
+  assert.ok(validateCustomerFormInput({ ...parsed.value, customer: { ...parsed.value.customer, phone: "" } }, { quick: true }).some((issue) => issue.field === "customer.phone"));
+  const oldInput = { ...parsed.value, details: { ...parsed.value.details!, quick: { ...parsed.value.details!.quick!, contactMethod: "whatsapp" as const } } };
   assert.equal(validateOrderCreateInput(oldInput, { allowIncomplete: true, allowStaffPricing: true }).ok, true);
-  assert.ok(validateCustomerFormInput(oldInput, { quick: true }).some((issue) => issue.field === "details.quick.contactMethod"));
+  assert.deepEqual(validateCustomerFormInput(oldInput, { quick: true }), []);
   assert.ok(validateCustomerFormInput({ ...parsed.value, privacyAccepted: false }, { quick: true }).some((issue) => issue.field === "privacyAccepted"));
   assert.ok(validateCustomerFormInput({ ...parsed.value, movingDate: "2026-11-16" }, { quick: true }).some((issue) => issue.field === "dateFixed"));
 });
@@ -93,7 +82,7 @@ test("quick requests reject invalid qualitative values and staff pricing", () =>
   const priced = { ...input, details: { ...input.details!, basis: { ...input.details!.basis, basePrice: 50 } } };
   assert.equal(validateOrderCreateInput(priced, { allowMissingPhone: true }).ok, false);
   assert.equal(validateOrderCreateInput(priced, { allowMissingPhone: true, allowStaffPricing: true }).ok, true);
-  assert.equal(validateOrderCreateInput(input).ok, false);
+  assert.equal(validateOrderCreateInput({ ...input, customer: { ...input.customer, phone: "" } }).ok, false);
 });
 
 const validOrder = {

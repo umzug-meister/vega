@@ -11,7 +11,6 @@ import {
 import { AdminCard } from "../components/AdminCard.js";
 import { CustomerFields } from "./CustomerFields.js";
 import type { OrderFormValue } from "./order-form-types.js";
-import { whatsAppNumber } from "./whatsapp-phone.js";
 
 interface CustomerTabProps {
   value: OrderFormValue;
@@ -19,9 +18,6 @@ interface CustomerTabProps {
 }
 
 export function CustomerTab({ value, update }: CustomerTabProps) {
-  const quick = value.details.quick;
-  const phone = value.customer.phone.trim();
-  const whatsapp = quick?.contactMethod === "whatsapp" ? whatsAppNumber(phone) : null;
   return (
     <Box
       sx={{
@@ -41,14 +37,6 @@ export function CustomerTab({ value, update }: CustomerTabProps) {
             update({ customer: { ...value.customer, ...customer } })
           }
         />
-        {quick?.contactMethod && (
-          <Alert severity="info" sx={{ mt: 2 }}>
-            Kontakt bevorzugt: {quick.contactMethod === "email" ? "E-Mail" : "WhatsApp"}
-            {quick.contactMethod === "whatsapp" && phone && (
-              <> · {whatsapp?.display ?? phone}</>
-            )}
-          </Alert>
-        )}
       </AdminCard>
       <AdminCard variant="outlined" sx={{ minWidth: 0 }}>
         <Stack spacing={3}>

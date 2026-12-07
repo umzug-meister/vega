@@ -220,20 +220,19 @@ test("public quick requests persist their source and details without weakening t
     ...input, customer: { ...input.customer, email: "", phone: "089123456" },
     details: { ...input.details!, quick: { ...input.details!.quick!, contactMethod: "whatsapp" as const } },
   };
-  assert.equal((await post(phoneOnly)).status, 201);
-  assert.equal(mails.length, 3);
-  assert.deepEqual(mails[2]?.recipients, ["company@example.test"]);
+  assert.equal((await post(phoneOnly)).status, 400);
   const whatsappWithEmail = { ...phoneOnly, customer: { ...phoneOnly.customer, email: "customer@example.test" } };
   assert.equal((await post(whatsappWithEmail)).status, 201);
-  assert.equal(mails.length, 4);
-  assert.deepEqual(mails[3]?.recipients, ["company@example.test"]);
+  assert.equal(mails.length, 3);
+  assert.deepEqual(mails[2]?.recipients, ["company@example.test"]);
   assert.equal((await post({ ...input, privacyAccepted: false })).status, 400);
   assert.equal((await post({ ...input, customer: { ...input.customer, email: "" } })).status, 400);
+  assert.equal((await post({ ...input, customer: { ...input.customer, phone: "" } })).status, 400);
   assert.equal((await post({ ...input, customer: { ...input.customer, email: "", phone: "089123456" } })).status, 400);
   assert.equal((await post({ ...whatsappWithEmail, customer: { ...whatsappWithEmail.customer, phone: "" } })).status, 400);
   assert.equal((await post({ ...input, orderSource: "check24" })).status, 400);
   assert.equal((await post({ ...input, movingDate: "2001-01-01", dateFrom: "2001-01-01", dateTo: "2001-01-02" })).status, 400);
-  assert.equal(saved.length, 3);
+  assert.equal(saved.length, 2);
   const { quick: _quick, ...detailedDetails } = input.details!;
   const detailed = {
     ...input,
@@ -244,6 +243,6 @@ test("public quick requests persist their source and details without weakening t
     details: detailedDetails,
   };
   assert.equal((await post(detailed)).status, 201);
-  assert.equal(saved[3]?.source, "umzugruckzuck.de");
-  assert.equal(saved[3]?.data.details?.furniture.volumeComplete, false);
+  assert.equal(saved[2]?.source, "umzugruckzuck.de");
+  assert.equal(saved[2]?.data.details?.furniture.volumeComplete, false);
 });
