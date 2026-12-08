@@ -22,6 +22,7 @@ test("draftToFormValue keeps defaults and applies draft fields", () => {
   });
 
   assert.equal(value.customer.email, "max@example.com");
+  assert.equal(value.orderSource, "gemini");
   assert.equal(value.from.city, "Berlin");
   assert.equal(value.from.runningDistance, "10 m.");
   assert.equal(value.movingDate, "2026-05-01");
