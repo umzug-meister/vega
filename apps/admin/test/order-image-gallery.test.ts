@@ -115,3 +115,33 @@ test("the customer image grid opens the gallery at the clicked image", async (co
   await dom.flush();
   assert.equal(document.querySelector('[aria-live="polite"]'), null);
 });
+
+test("customer image card is hidden when the order has no images", async (context) => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => Response.json({ data: [] });
+  const dom = await mount(createElement(OrderImages, { orderNumber: 1014 }));
+  context.after(async () => {
+    await dom.cleanup();
+    globalThis.fetch = originalFetch;
+  });
+  await dom.flush();
+  assert.equal(dom.container.querySelector(".MuiCard-root"), null);
+  assert.doesNotMatch(dom.container.textContent ?? "", /Kundenbilder|Keine verfügbaren Bilder/u);
+});
+
+test("customer image card stays visible while an error offers retrying the links", async (context) => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () =>
+    Response.json(
+      { error: { code: "images_unavailable", message: "Bilder nicht erreichbar." } },
+      { status: 503 },
+    );
+  const dom = await mount(createElement(OrderImages, { orderNumber: 1014 }));
+  context.after(async () => {
+    await dom.cleanup();
+    globalThis.fetch = originalFetch;
+  });
+  await dom.flush();
+  assert.match(dom.container.textContent ?? "", /Bilder nicht erreichbar\./u);
+  assert.match(dom.container.textContent ?? "", /Bildlinks erneuern/u);
+});

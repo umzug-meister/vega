@@ -53,7 +53,33 @@ test("renders the legacy-styled invoice layout as a server-side PDF", async () =
   assert.equal(pdf.subarray(0, 4).toString("ascii"), "%PDF");
   assert.equal(pdf.subarray(-6).toString("ascii"), "%%EOF\n");
   assert.equal(pdf.toString("latin1").match(/\/Type \/Page\b/gu)?.length, 1);
-  assert.equal(invoicePdfFilename(invoice), "R-R-42 Beispiel GmbH.pdf");
+  assert.equal(invoicePdfFilename(invoice), "R-42 Beispiel GmbH.pdf");
+  assert.equal(
+    invoicePdfFilename({ ...invoice, invoiceNumber: "42" }),
+    "R-42 Beispiel GmbH.pdf",
+  );
+});
+
+test("all accounting PDFs include the current company phone numbers", async (context) => {
+  const capture = inspectPdf(context);
+  const invoice = invoiceFixture();
+  await generateInvoicePdf(invoice);
+  await generateCreditNotePdf(creditFixture(invoice));
+  await generateReminderPdf(
+    reminderFixture("Bitte begleichen Sie den offenen Betrag."),
+    invoice,
+    "2026-10-20",
+  );
+  const contactLines = capture.calls
+    .map((call) => call.value)
+    .filter((value) => value.includes("413 277 31"));
+  assert.equal(contactLines.length, 3);
+  for (const number of [
+    "089 413 277 31",
+    "0163 918 5996",
+    "0176 101 719 90",
+  ])
+    assert.ok(contactLines.every((line) => line.includes(number)), number);
 });
 
 interface TextCall {

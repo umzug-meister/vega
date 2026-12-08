@@ -129,7 +129,7 @@ export function respondWithSendResult(req: Request, res: Response, outboxId: str
     return;
   }
   // Only the outbox id and machine code are logged, never recipients or content.
-  if ("errorCode" in result) req.log.warn({ outboxId, code: result.errorCode }, "staff mail delivery failed");
+  if ("errorCode" in result) req.log.warn({ event: "http-staff-mail-failed", outboxId, code: result.errorCode }, "staff mail delivery failed");
   if (result.status === "FAILED") {
     res.status(502).json({ data: { ...result, outboxId }, error: { code: "MAIL_DELIVERY_FAILED", providerCode: result.errorCode, message: `Die E-Mail wurde vom Mailanbieter abgelehnt (${result.errorCode}). Bitte Empfänger und Inhalt prüfen und erneut senden.` } });
     return;

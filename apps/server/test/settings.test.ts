@@ -18,6 +18,7 @@ test("all six legacy options and the three approved mail settings round-trip wit
     ...EMPTY_SETTINGS, boxCbm: 0.125, kleiderboxCbm: 0.5, origin: "Betrieb Teststraße 1, 80331 München",
     dataPrivacyUrl: "https://example.test/privacy", successUrl: "https://example.test/thanks",
     boxCalculatorUrl: "https://example.test/boxes", companyEmail: "company@example.test",
+    whatsappNumber: "+491234567890",
     emailFromName: "Testbetrieb", emailFromAddress: "mailbox@example.test",
   };
   const result = validateSettings(settings);
@@ -29,6 +30,8 @@ test("settings reject malformed prices, credential URLs, email headers, missing 
     { boxCbm: 0 }, { boxCbm: -1 }, { boxCbm: 11 }, { boxCbm: "1" }, { boxCbm: 0.12345 },
     { dataPrivacyUrl: "javascript:alert(1)" }, { dataPrivacyUrl: "https://user:password@example.test" },
     { emailFromName: "Sender\nBcc: someone@example.test" }, { companyEmail: "invalid" },
+    { whatsappNumber: "089123456" }, { whatsappNumber: "+490 123" },
+    { whatsappNumber: "+01234567" }, { whatsappNumber: "+49123456789012345" },
     { GOOGLE_MAPS_API_KEY: "not-approved" }, { toString: "not-approved" }, { constructor: "not-approved" },
     { revision: -1 }, { origin: "x".repeat(301) },
   ]) assert.equal(validateSettings({ ...EMPTY_SETTINGS, ...patch }).ok, false, JSON.stringify(patch));
@@ -44,13 +47,16 @@ test("invoice sequence accepts only bounded positive integers and rejects malfor
     assert.equal(validateInvoiceSequence({ nextValue: 1, expectedNextValue: value }), null);
   }
 });
-test("public config is an explicit allowlist and never exposes internal settings or provider keys", () => {
+test("public config exposes approved contact details but not internal settings or provider keys", () => {
   const config = loadConfig({ BETTER_AUTH_SECRET: "test-only-secret-32-characters-long", GOOGLE_MAPS_API_KEY: "maps-test-key", GCS_BUCKET: "test-bucket" });
-  const publicConfig = customerFormSettings({ ...EMPTY_SETTINGS, companyEmail: "internal@example.test", origin: "Private depot", emailFromAddress: "mailbox@example.test" }, config);
-  assert.deepEqual(Object.keys(publicConfig).sort(), ["boxCalculatorUrl", "boxVolume", "placesAvailable", "privacyUrl", "successUrl", "uploadsAvailable", "wardrobeBoxVolume"]);
+  const publicConfig = customerFormSettings({ ...EMPTY_SETTINGS, companyEmail: "company@example.test", whatsappNumber: "+491234567890", origin: "Private depot", emailFromAddress: "mailbox@example.test" }, config);
+  assert.deepEqual(Object.keys(publicConfig).sort(), ["boxCalculatorUrl", "boxVolume", "companyEmail", "placesAvailable", "privacyUrl", "successUrl", "uploadsAvailable", "wardrobeBoxVolume", "whatsappNumber"]);
   assert.equal(publicConfig.privacyUrl, null);
   assert.equal(publicConfig.uploadsAvailable, true);
-  assert.equal(JSON.stringify(publicConfig).includes("internal@example.test"), false);
+  assert.equal(publicConfig.companyEmail, "company@example.test");
+  assert.equal(publicConfig.whatsappNumber, "+491234567890");
+  assert.equal(JSON.stringify(publicConfig).includes("mailbox@example.test"), false);
+  assert.equal(JSON.stringify(publicConfig).includes("Private depot"), false);
   assert.equal(JSON.stringify(publicConfig).includes("maps-test-key"), false);
 });
 test("route input only accepts the two to four business stops, never a client-selected depot", () => {

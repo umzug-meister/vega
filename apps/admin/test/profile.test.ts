@@ -65,6 +65,14 @@ test("profile uses five visible cards without tabs and keeps separate forms and 
     const systemInput = html.match(/<input\b[^>]*value="system"[^>]*>/u)?.[0];
     assert.ok(systemInput);
     assert.ok(systemInput.includes('checked=""'));
+    assert.match(html, /Weltuhren in der Seitenleiste anzeigen/u);
+    assert.match(html, /Blendet die Ortszeiten unterhalb der Navigation/u);
+    const worldClocksSwitch = html.match(
+      /<input\b[^>]*aria-describedby="world-clocks-description"[^>]*>/u,
+    )?.[0];
+    assert.ok(worldClocksSwitch);
+    assert.match(worldClocksSwitch, /type="checkbox"/u);
+    assert.ok(worldClocksSwitch.includes('checked=""'));
     assert.doesNotMatch(
       html,
       /Mindestens 8 Zeichen, inklusive Großbuchstabe, Kleinbuchstabe und Zahl\./u,

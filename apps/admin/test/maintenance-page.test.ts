@@ -54,6 +54,60 @@ test("Maintenance is a standalone admin-only page, with the former setup URL red
   assert.equal(resolveAdminRoute("/options")?.settingsArea, "options");
 });
 
+test("customer form tab displays versions and activates the chosen version", async (context) => {
+  let active = "v1";
+  context.mock.method(globalThis, "fetch", async (url: string, init?: RequestInit) => {
+    if (url === "/api/admin/maintenance") return Response.json({ data: info });
+    if (url === "/api/admin/maintenance/customer-forms/v2/activate") {
+      assert.equal(init?.method, "POST");
+      active = "v2";
+      return Response.json({ data: { version: active } });
+    }
+    assert.equal(url, "/api/admin/maintenance/customer-forms");
+    return Response.json({ data: ["v1", "v2"].map((version) => ({
+      version, active: version === active, available: true, url: `https://runtime.example.test/customer-form/${version}/`,
+    })) });
+  });
+  const view = await mount(React.createElement(AdminNotifications, null, React.createElement(MaintenancePage)));
+  context.after(() => view.cleanup());
+  await view.flush();
+  const tab = [...view.container.querySelectorAll('[role="tab"]')].find((item) => item.textContent === "Kundenformular");
+  assert.ok(tab);
+  await view.click(tab);
+  await view.flush();
+  const rows = [...view.container.querySelectorAll("tbody tr")];
+  assert.equal(rows.length, 2);
+  assert.ok(rows[0]?.textContent?.includes("Aktiv"));
+  const activate = rows[1]?.querySelector("button");
+  assert.ok(activate);
+  await view.click(activate);
+  await view.flush();
+  const updatedRows = [...view.container.querySelectorAll("tbody tr")];
+  assert.ok(updatedRows[1]?.textContent?.includes("Aktiv"));
+  assert.ok(updatedRows[0]?.querySelector("button"));
+});
+
+test("customer form tab reports unavailable versions while allowing recovery", async (context) => {
+  context.mock.method(globalThis, "fetch", async (url: string) => {
+    if (url === "/api/admin/maintenance") return Response.json({ data: info });
+    return Response.json({ data: [
+      { version: "v1", active: false, available: true, url: "https://runtime.example.test/customer-form/v1/" },
+      { version: "v2", active: true, available: false, url: "https://runtime.example.test/customer-form/v2/" },
+    ] });
+  });
+  const view = await mount(React.createElement(AdminNotifications, null, React.createElement(MaintenancePage)));
+  context.after(() => view.cleanup());
+  await view.flush();
+  const tab = [...view.container.querySelectorAll('[role="tab"]')].find((item) => item.textContent === "Kundenformular");
+  assert.ok(tab);
+  await view.click(tab);
+  await view.flush();
+  const rows = [...view.container.querySelectorAll("tbody tr")];
+  assert.ok(rows[0]?.querySelector("button"));
+  assert.ok(rows[1]?.textContent?.includes("Aktiv – nicht verfügbar"));
+  assert.equal(rows[1]?.querySelector("a"), null);
+});
+
 test("Maintenance navigation is visible only to admins and opens the standalone route", async (context) => {
   const navigated: string[] = [];
   const route = resolveAdminRoute("/maintenance");
@@ -185,6 +239,86 @@ test("setup displays runtime embed, copies URL and code, and runs smoke test onl
   ])
     assert.ok(view.container.textContent?.includes(text));
   assert.equal(button("Smoke-Test starten").disabled, false);
+});
+
+test("mail status tab lists safe metadata and marks checked mails as sent without delete", async (context) => {
+  const calls: string[] = [];
+  context.mock.method(globalThis, "fetch", async (url: string, init?: RequestInit) => {
+    if (url.endsWith("/mail/uncertain")) {
+      return Response.json({
+        data: {
+          items: [{
+            id: "outbox-1",
+            kind: "OFFER",
+            status: "UNKNOWN",
+            attempts: 2,
+            lastErrorCode: "MAIL_TIMEOUT",
+            lockedAt: null,
+            createdAt: "2026-10-17T12:00:00Z",
+            orderNumber: 4711,
+          }, {
+            id: "outbox-rejected",
+            kind: "OFFER",
+            status: "REJECTED",
+            attempts: 1,
+            lastErrorCode: "ERR_VALIDATION_FAILED",
+            lockedAt: null,
+            createdAt: "2026-10-17T12:05:00Z",
+            orderNumber: 4712,
+            recipients: { to: ["rejected@example.test"], cc: ["cc@example.test"] },
+            subject: "Rejected subject",
+            actorName: "Operator X",
+          }],
+          unknownCount: 1,
+          sendingCount: 0,
+          rejectedCount: 1,
+        },
+      });
+    }
+    if (url.endsWith("/confirm-sent")) {
+      calls.push(`${init?.method ?? "GET"} ${url}`);
+      return Response.json({ data: { status: "SENT", auditId: "audit-1" } });
+    }
+    return Response.json({ data: info });
+  });
+  const view = await mount(React.createElement(MaintenancePage));
+  context.after(() => view.cleanup());
+  await view.flush();
+  const tab = [...view.container.querySelectorAll('[role="tab"]')].find(
+    (item) => item.textContent === "Versandstatus",
+  );
+  assert.ok(tab);
+  await view.click(tab);
+  await view.flush();
+  assert.ok(view.container.textContent?.includes("MAIL_TIMEOUT"));
+  assert.ok(view.container.textContent?.includes("4711"));
+  assert.ok(view.container.textContent?.includes("Unklar"));
+  assert.ok(view.container.textContent?.includes("Dauerhaft abgelehnte E-Mails (REJECTED)"));
+  assert.ok(view.container.textContent?.includes("ERR_VALIDATION_FAILED"));
+  assert.ok(view.container.textContent?.includes("4712"));
+  assert.ok(view.container.textContent?.includes("REJECTED"));
+  assert.ok(view.container.textContent?.includes("Rejected subject"));
+  assert.ok(view.container.textContent?.includes("rejected@example.test"));
+  assert.ok(view.container.textContent?.includes("cc@example.test"));
+  assert.ok(view.container.textContent?.includes("Operator X"));
+  assert.equal(
+    [...view.container.querySelectorAll("button")].some((item) =>
+      item.textContent?.includes("Löschen"),
+    ),
+    false,
+  );
+  const confirm = [...view.container.querySelectorAll("button")].find(
+    (item) => item.textContent?.endsWith("Versendet"),
+  );
+  assert.ok(confirm);
+  await view.click(confirm);
+  await view.flush();
+  assert.ok(
+    calls.some((call) =>
+      call.startsWith("POST") && call.endsWith("/outbox-1/confirm-sent"),
+    ),
+  );
+  assert.equal(view.window.document.body.textContent?.includes("Unklaren Versand abgleichen"), false);
 });
 
 test("setup reports load and clipboard failures with actionable retry/manual copy", async (context) => {

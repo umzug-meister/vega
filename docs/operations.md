@@ -15,10 +15,12 @@ Stand muss der Betreiber anhand konkreter Ergebnisse beurteilen.
   Archivierung extern sichern. Die gesetzliche Aufbewahrung muss durch
   Buchhaltung/Steuerberatung bestätigt sein; ein Dialog oder Runtime-Wert ist
   kein Nachweis (Details und Rechtsquellen: `adr/0005-rechnungen-und-gesetzliche-aufbewahrung.md`).
-- **Scheduler und Wiederherstellung:** Hostinger-Cron für Order-Purge nach
-  60 Tagen, Finanz-Purge nach 30 Tagen und Mail-Retries mit fälligen
-  Testdatensätzen prüfen; Backups und Restore praktisch nachweisen. Vorgehen
-  und Umgang mit unklarem Versand stehen in `hostinger-mail-cron.md`.
+- **Scheduler und Wiederherstellung:** App-internen Scheduler für Order-Purge
+  nach 60 Tagen, Finanz-Purge nach 30 Tagen, Mail-Retries und die
+  Outbox-Aufbewahrung (24 Stunden nach Versand/Abbruch, 30 Tage für
+  abgelehnte Mails) mit fälligen Testdatensätzen prüfen; Backups und Restore
+  praktisch nachweisen. Vorgehen und Umgang mit unklarem Versand stehen in
+  `hostinger-mail-cron.md`.
 - **Provider und Einbettung:** Mailversand einschließlich Reset, Anhängen,
   Ablehnung und unklarem Ergebnis, WordPress-Loader/CORS/CSP, Formular und
   Upload sowie Google Places/Routes mit echten Testzugängen prüfen. Schlüssel
@@ -58,6 +60,29 @@ gehört nur in `CORS_ALLOWED_ORIGINS`. Nach Änderungen an `.env` den Server neu
 
 ### Fehlerlogs und Diagnose
 
+Vega schreibt serverseitige Logs als NDJSON: eine JSON-Zeile je Ereignis
+mit `timestamp` (UTC/ISO 8601), `level` (`info`, `warning`, `error`),
+`service: "vega"`, `component` und stabilem `event`.
+`time` (Unix-Millisekunden) bleibt für bestehende HTTP-Auswertungen verfügbar.
+`msg` ist optional; zum Filtern `component` und `event` verwenden.
+
+```json
+{"level":"info","time":1796328000000,"timestamp":"2026-12-03T20:00:00.000Z","service":"vega","component":"cron","event":"cron-result","runId":"<uuid>","ok":true,"durationMs":28,"archive":{"orders":0,"invoices":0,"creditNotes":0,"reminderEvents":0},"mail":{"sent":0,"failed":0,"unknown":0,"purged":0,"limit":25}}
+```
+
+Server, HTTP und Cron schreiben über `console.log` (stdout) in das normale
+App-Log, Diagnoseausgaben über `console.error` (stderr). Hostingers
+LiteSpeed-Runner zeigt direkte Schreibzugriffe auf Dateideskriptoren oder
+Streams nicht an; Pino nutzt deshalb die Konsole als Ziel.
+Erfolgreiche HTTP-Requests werden standardmäßig nicht geloggt. Bei der Mail-Recovery
+bleiben die maschinenlesbaren Ergebnisse auf stdout und Fehler auf stderr;
+Ereignisnamen, Nutzdatenfelder und Exit-Codes ändern sich nicht. Für
+Prisma-Warnungen und CLI-Fehler stderr mit erfassen.
+
+Bei ungültiger Startkonfiguration nennt `server-start-failed` mit
+`errorCode: "INVALID_CONFIGURATION"` die betroffene Variable in `setting`,
+ohne den konfigurierten Wert auszugeben.
+
 Unerwartete Serverfehler werden mit `requestId`, Methode/Pfad, HTTP-Status,
 Fehlerklasse, einer stabilen Kategorie (`errorReason`, z. B.
 `database-input-validation`) und – sofern vorhanden – einem streng geprüften
@@ -74,6 +99,41 @@ und Quellpositionen innerhalb des Servercodes. Fehlernachrichten, Stack-Text,
 `cause`, SQL-Argumente, Request-Bodies, Tokens, E-Mail-Inhalte und beliebige
 Fehler-Properties werden nicht geloggt. Für die Diagnose Antwort-`requestId` und
 Logeintrag korrelieren; keine sensiblen Werte nachträglich in Logs aufnehmen.
+
+Better Auth leitet Warnungen und Fehler über seine Logger- und API-Fehler-Hooks
+weiter, ohne Bibliotheksnachricht oder Argumente. Der Prisma-Client verwendet
+Warnereignisse ohne Rohinhalt; gewöhnliche Query-Fehler werden am
+Vega-Aufrufrand ausgewertet, nicht zusätzlich über Prisma-Fehlerereignisse.
+Google-, Mail- und Storage-Fehler bleiben an den vorhandenen Vega-Grenzen;
+Provider-Debugging, SQL- und HTTP-Traces sind nicht aktiv.
+
+**Vom JSON-Vertrag ausgenommen:** unabhängige Ausgaben von Node,
+Bibliotheken ohne sicheren Hook, Hostinger/LiteSpeed sowie npm, Prisma-CLI
+und Vite/CI. Der Vega-Postbuild protokolliert seine eigenen Ereignisse als
+JSON; die Ausgabe des Migrations-Kindprozesses bleibt unverändert. Browser-
+Diagnosen im Admin (Preisvorschau und Service Worker) bleiben in der
+Browser-Konsole; das Kundenformular hat aktuell keine direkten
+`console`-Aufrufe. Es wird keine Browser-Telemetrie eingesammelt.
+
+Nach Deployment im hPanel unter **Runtime Logs** für das neueste Deployment
+nach `server-listening` und `cron-scheduler-started` suchen. Ein erfolgreicher
+Aufruf von `/health` erzeugt selbst keinen Logeintrag. In einer Testumgebung
+einen harmlosen HTTP-Fehler mit passender `X-Request-ID` und `cron-result`
+eines geplanten Laufs in den Hostinger-App-Logs prüfen. Vega-Zeilen müssen einzeln parsebar
+sein, bestehende Ereignisfilter müssen weiter funktionieren und normale
+Erfolgsrequests dürfen kein zusätzliches Logvolumen erzeugen. Fremdzeilen
+separat auswerten. Nur Testdaten verwenden; keine produktiven Testmails
+oder Löschläufe zum Log-Nachweis auslösen.
+
+`MaxListenersExceededWarning: ... 11 error/close listeners added to
+[PassThrough]` stammte aus `@google-cloud/storage` 8.x: Gestreamte Downloads
+liefen dort über `teeny-request`, das zusammen mit `node-fetch` und dem Aufrufer
+mehrere `stream.pipeline`-Listener auf denselben `PassThrough` legte. Storage 9
+nutzt den gaxios-Transport ohne diese Kette; der Upload-Pfad bleibt bei
+Storage 9 oder neuer. `lsnode: no request in 300 seconds, exit.` ist kein
+App-Fehler, sondern der Idle-Timeout des Hostinger-/LiteSpeed-Runners: Der
+Prozess beendet sich nach fünf Minuten ohne Anfrage und wird bei der nächsten
+Anfrage neu gestartet.
 
 ### Hostinger-Reverse-Proxy
 
@@ -186,31 +246,6 @@ Opt-in für einen kontrollierten Deployment-Build, kein Ersatz für Backup- und
 Zieldatenbankprüfung. Details zum Hostinger-Ablauf stehen in
 [`hostinger-setup.md`](./hostinger-setup.md).
 
-### Legacy-Katalogimport
-
-`npm run db:import-legacy-catalog` liest den Katalog der Bestands-App
-(`umzug-meister.de/wp-json/um-configurator/v1`) und überträgt ihn in die
-aktuellen Katalogtabellen:
-
-```sh
-npm run db:import-legacy-catalog             # Vorschau ohne Datenänderung
-npm run db:import-legacy-catalog -- --apply  # schreibt transaktional
-```
-
-Der Import ersetzt den gesamten Katalog (Kategorien, Möbel mit
-Kategorie-Verknüpfungen, Services, Packmaterial, Angebote) sowie `boxCbm` und
-`kleiderboxCbm` in `appSettings`; die Transaktion ist dabei atomar. Er
-übernimmt nur Felder der Zielstruktur: Legacy-`t35` wird zu `trucks`,
-`desc`/`description` zu `description`, `imgUrl` zu `media`; die entfernten
-Felder (`montagePrice`, `extraPrice`, `bulky`, `m100`, `m150`, `colli`, Slug)
-und `Counter`-Zähler werden verworfen. Schrittgrößen in Vielfachen von 0,5,
-einschließlich 0,5, werden übernommen; ungültige Schrittgrößen werden auf 1
-gesetzt und als Hinweis gemeldet. Datensätze ohne Namen oder Kategorie sowie
-mit ungültigen Preisen/Volumen werden übersprungen und als Hinweis gemeldet.
-Der Plan liegt in
-`apps/server/src/catalog/legacy-import.ts`, das Skript in
-`prisma/import-legacy-catalog.ts`.
-
 ## Erstadmin
 
 `npm run db:seed` legt einmalig `root_user` mit `INITIAL_ADMIN_EMAIL` und
@@ -262,12 +297,16 @@ Server und beide Frontends; kein automatischer Root-`postinstall`-Build.
 Build-Tools werden über `.npmrc`
 (`include=dev`) auch bei einer Produktionsinstallation installiert. Hostingers
 Express-Eingabedatei ist die versionierte Root-Datei `server.js`; `npm start`
-nutzt denselben Einstieg. Keine Builds oder Migrationen beim Serverstart.
+nutzt denselben Einstieg. LiteSpeed lädt ihn über `require()`. Deshalb darf
+der statische Modulgraph des Server-Einstiegs kein Top-Level-`await` enthalten;
+asynchrone Initialisierung erfolgt in der Startfunktion. Keine Builds oder
+Migrationen beim Serverstart.
 Details: [Hostinger-Setup](./hostinger-setup.md#3-nodejs-app-und-quellcode-bereitstellen).
+
 
 ```sh
 npm run typecheck && npm run lint && npm test && npm run build
-npm run test:deployment   # nach build: startet den kompilierten Server
+npm run test:deployment   # nach build: prüft u. a. den LiteSpeed-Ladeweg per require()
 ```
 
 DB-Tests nur gegen eine **separate leere Datenbank mit Namen auf `_test`**:
@@ -295,6 +334,40 @@ aufeinander; der Build führt selbst keine Migration aus.
 Nach dem Produktionsbuild `<APP_BASE_URL>/customer-form/loader.js` in WordPress
 einbinden (kein iframe). Den WordPress-Origin in `CORS_ALLOWED_ORIGINS` aufnehmen
 und Styles/CSP dort prüfen.
+
+Formularversionen liegen unter `apps/customer-form/v1`, `v2` usw.; der Build
+erstellt alle vorhandenen Versionen. Unter **Verwaltung → Wartung →
+Kundenformular** aktiviert ein Admin genau eine Version; der Loader liest die
+Auswahl ohne Cache bei jedem Aufruf. Öffentliche Direktlinks zeigen die
+jeweilige Version unabhängig von der Auswahl. Neue Versionen werden nur auf
+Anweisung mit dem lokalen Skill `create-customer-form-version` aus einer
+benannten Version kopiert. Datenbankmigrationen vor dem Start ausrollen.
+Aktualisierungen ersetzen den Build der jeweiligen Version; alte Asset-Dateien
+werden nicht archiviert, und alte Asset-URLs werden nicht umgeleitet. Bereits
+zwischengespeicherte alte Einbindungen erfordern eine separate Lösung.
+Fehlende oder beschädigte Builds erscheinen in der Tabelle als nicht verfügbar;
+eine intakte Version kann weiterhin aktiviert werden. Verwaiste
+Versionsverzeichnisse ohne `package.json` werden beim Build mit Warnung
+übersprungen.
+
+Für die lokale Entwicklung von V2 kann die Prüfung beim Weiterblättern
+ausdrücklich übersprungen werden:
+
+```sh
+VITE_SKIP_STEP_VALIDATION=true npm run dev --workspace @vega/customer-form-v2 -- --port 5187
+```
+
+Der Root-Befehl `npm run dev` startet ebenfalls V2 als Kundenformular.
+
+Die Option gilt nur für den Vite-Dev-Server im Modus `development`, nicht für
+Builds. Die Validierung beim Absenden und im Backend bleibt aktiv. Nach Änderung
+der Variable muss der Dev-Server neu gestartet werden.
+
+Für Kontaktlinks auf der V2-Schnellanfrage-Dankeseite werden der
+Firmenempfänger und die WhatsApp-Nummer in den Admin-Optionen gepflegt. Beide
+Werte sind öffentlich; die WhatsApp-Nummer benötigt die internationale
+Schreibweise mit `+` und ohne Leerzeichen. Nicht konfigurierte Links werden
+nicht angezeigt. Eine konfigurierte Erfolgs-URL ersetzt die interne Dankeseite.
 
 ### Installierbare Admin-App
 
@@ -350,6 +423,6 @@ werden. Der Test ersetzt diese Freigabe-Gates nicht.
 ## Weitere Anleitungen
 
 - `hostinger-setup.md` – Schritt-für-Schritt-Deployment, Runtime-Variablen, SSH, Migrationen und Go-live-Checkliste
-- `hostinger-mail-cron.md` – zentraler Hostinger-Cron für Archiv-Purges und Mail-Retries (`node scripts/cron.js`)
+- `hostinger-mail-cron.md` – App-interner Scheduler für Archiv-Purges und Mail-Retries sowie manueller Wartungslauf
 - `gcs-bucket-setup.md` – GCS-Bucket, Lifecycle, CORS, Service Account
 - `gemini-setup.md` – Postfach-Analyse: Vertex AI, Variablen, Datenschutz, Nebeneffekte (`\Seen`/`\Answered`), Zitat-Aufbewahrung

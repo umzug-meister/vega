@@ -13,11 +13,22 @@ test("maintenance limit falls back to the default and is capped", () => {
 
 test("mail maintenance delegates to the due-delivery run without touching mail content", async () => {
   const calls: Array<{ limit: number }> = [];
+  const progress: Array<{ processed: number; total: number; sent: number; failed: number }> = [];
   const fakeService = {} as MailService;
-  const result = await runMailMaintenance(fakeService, 10, async (_service, limit) => {
-    calls.push({ limit });
-    return { sent: 2, failed: 1, unknown: 3 };
-  });
-  assert.deepEqual(result, { sent: 2, failed: 1, unknown: 3 });
+  let purges = 0;
+  const result = await runMailMaintenance(
+    fakeService,
+    10,
+    async (_service, limit, onProgress) => {
+      calls.push({ limit });
+      onProgress?.({ processed: 1, total: 2, sent: 1, failed: 0 });
+      return { sent: 2, failed: 1, unknown: 3 };
+    },
+    (entry) => progress.push(entry),
+    async () => { purges += 1; return 4; },
+  );
+  assert.deepEqual(result, { sent: 2, failed: 1, unknown: 3, purged: 4 });
+  assert.equal(purges, 1);
   assert.deepEqual(calls, [{ limit: 10 }]);
+  assert.deepEqual(progress, [{ processed: 1, total: 2, sent: 1, failed: 0 }]);
 });

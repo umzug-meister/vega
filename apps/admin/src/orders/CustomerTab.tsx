@@ -92,11 +92,10 @@ export function CustomerTab({ value, update }: CustomerTabProps) {
               }
             >
               <MenuItem value="individuelle">individuelle</MenuItem>
+              <MenuItem value="gemini">gemini</MenuItem>
               <MenuItem value="check24">CHECK24</MenuItem>
               <MenuItem value="umzugruckzuck.de">umzugruckzuck.de</MenuItem>
-              {value.orderSource === "umzugruckzuck24.de" && (
-                <MenuItem value="umzugruckzuck24.de">umzugruckzuck24.de</MenuItem>
-              )}
+              <MenuItem value="schnell">schnell</MenuItem>
             </TextField>
           </Stack>
         </Stack>

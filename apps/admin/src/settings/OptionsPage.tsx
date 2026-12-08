@@ -20,8 +20,9 @@ const groups: Array<{ title: string; fields: Array<{ key: SettingKey; label: str
     { key: "successUrl", label: "Erfolgs-URL", type: "url", helper: "Optional: Weiterleitung nach erfolgreicher Anfrage. Leer: interne Dankeseite." },
     { key: "boxCalculatorUrl", label: "Kartonrechner URL", type: "url", helper: "Optionaler Link im Möbel-/Volumenrechner." },
   ] },
-  { title: "E-Mail", fields: [
-    { key: "companyEmail", label: "Firmenempfänger", type: "email", helper: "Empfänger für Benachrichtigungen über neue Kundenanfragen." },
+  { title: "E-Mail und WhatsApp", fields: [
+    { key: "companyEmail", label: "Firmenempfänger", type: "email", helper: "Empfänger für Benachrichtigungen und öffentlicher Kontakt auf der Dankeseite der schnellen Anfrage." },
+    { key: "whatsappNumber", label: "WhatsApp-Nummer", helper: "Öffentlicher Kontakt für schnelle Anfragen, mit internationaler Vorwahl und ohne Leerzeichen, z. B. +491234567890." },
     { key: "emailFromName", label: "Absendername", helper: "Anzeigename beim Versand über die Hostinger-Mailbox." },
     { key: "emailFromAddress", label: "Absenderadresse", type: "email", helper: "Muss zur serverseitig konfigurierten Hostinger-Mailbox passen. Die API erlaubt keine beliebige Absenderadresse." },
   ] },
@@ -212,7 +213,7 @@ export function OptionsPage() {
             error={Boolean(issues[field.key])} helperText={issues[field.key] ?? field.helper}
             onChange={(event) => updateDraft(field.key, event.target.value)}
             onBlur={(event) => void saveOnBlur(event.currentTarget.validity.badInput)}
-            slotProps={field.type === "number" ? { htmlInput: { min: 0.0001, max: 10, step: 0.0001 }, input: { endAdornment: <InputAdornment position="end">m³</InputAdornment> } } : { htmlInput: { maxLength: field.type === "url" ? 2048 : field.key === "emailFromName" ? 191 : 254 } }}
+            slotProps={field.type === "number" ? { htmlInput: { min: 0.0001, max: 10, step: 0.0001 }, input: { endAdornment: <InputAdornment position="end">m³</InputAdornment> } } : { htmlInput: { maxLength: field.type === "url" ? 2048 : field.key === "whatsappNumber" ? 16 : field.key === "emailFromName" ? 191 : 254 } }}
           />)}
         </Stack></AdminCard>
       </Grid>)}

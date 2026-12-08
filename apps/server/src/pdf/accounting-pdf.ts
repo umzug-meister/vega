@@ -51,7 +51,7 @@ export function startAccountingPdf(
     [
       "Alexander Berent",
       "Am Münchfeld 31, 80999 München",
-      "089 30642972 | 0176 10171990",
+      "089 413 277 31 | 0163 918 5996 | 0176 101 719 90",
       "info@umzugruckzuck.de",
       "Steuernummer: 144/139/21180",
     ],

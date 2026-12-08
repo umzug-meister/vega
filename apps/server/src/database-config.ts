@@ -1,29 +1,30 @@
 import { readFileSync } from "node:fs";
+import { ConfigurationError } from "./configuration-error.js";
 
 const DATABASE_OPTIONS = new Set(["connection_limit", "connect_timeout", "pool_timeout", "sslcert", "sslaccept"]);
 
 export function loadDatabaseConfig(env: NodeJS.ProcessEnv = process.env) {
   if (!env.DATABASE_URL?.trim()) {
-    throw new Error("DATABASE_URL muss für den Server gesetzt sein.");
+    throw new ConfigurationError("DATABASE_URL", "DATABASE_URL muss für den Server gesetzt sein.");
   }
 
   let url: URL;
   try {
     url = new URL(env.DATABASE_URL);
   } catch {
-    throw new Error("DATABASE_URL muss eine gültige MySQL-URL sein.");
+    throw new ConfigurationError("DATABASE_URL", "DATABASE_URL muss eine gültige MySQL-URL sein.");
   }
   if (url.protocol !== "mysql:" || !url.hostname || !url.username || !/^\/[^/]+$/u.test(url.pathname) || url.hash) {
-    throw new Error("DATABASE_URL muss eine MySQL-URL mit Host, Benutzer und Datenbank sein.");
+    throw new ConfigurationError("DATABASE_URL", "DATABASE_URL muss eine MySQL-URL mit Host, Benutzer und Datenbank sein.");
   }
   const port = url.port ? Number(url.port) : 3306;
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
-    throw new Error("DATABASE_URL enthält einen ungültigen Port.");
+    throw new ConfigurationError("DATABASE_URL", "DATABASE_URL enthält einen ungültigen Port.");
   }
   const seen = new Set<string>();
   for (const key of url.searchParams.keys()) {
     if (!DATABASE_OPTIONS.has(key) || seen.has(key)) {
-      throw new Error("DATABASE_URL enthält nicht unterstützte oder doppelte Optionen.");
+      throw new ConfigurationError("DATABASE_URL", "DATABASE_URL enthält nicht unterstützte oder doppelte Optionen.");
     }
     seen.add(key);
   }
@@ -33,7 +34,7 @@ export function loadDatabaseConfig(env: NodeJS.ProcessEnv = process.env) {
     if (raw === null) return fallback;
     const value = Number(raw) * multiplier;
     if (!/^[0-9]+$/u.test(raw) || !Number.isSafeInteger(value) || value < 1 || value > 2_147_483_647) {
-      throw new Error(`DATABASE_URL: ${key} muss eine positive ganze Zahl sein.`);
+      throw new ConfigurationError("DATABASE_URL", `DATABASE_URL: ${key} muss eine positive ganze Zahl sein.`);
     }
     return value;
   }
@@ -46,27 +47,27 @@ export function loadDatabaseConfig(env: NodeJS.ProcessEnv = process.env) {
     password = decodeURIComponent(url.password);
     database = decodeURIComponent(url.pathname.slice(1));
   } catch {
-    throw new Error("DATABASE_URL enthält eine ungültige Prozentkodierung.");
+    throw new ConfigurationError("DATABASE_URL", "DATABASE_URL enthält eine ungültige Prozentkodierung.");
   }
   if (database.includes("/") || [user, password, database].some((value) => value.includes("\0"))) {
-    throw new Error("DATABASE_URL enthält ungültige Verbindungsdaten.");
+    throw new ConfigurationError("DATABASE_URL", "DATABASE_URL enthält ungültige Verbindungsdaten.");
   }
 
   const sslaccept = url.searchParams.get("sslaccept");
   if (sslaccept !== null && sslaccept !== "strict") {
-    throw new Error("DATABASE_URL: sslaccept erlaubt ausschließlich strict.");
+    throw new ConfigurationError("DATABASE_URL", "DATABASE_URL: sslaccept erlaubt ausschließlich strict.");
   }
   const certificatePath = url.searchParams.get("sslcert");
   let ssl: boolean | { ca: Buffer; rejectUnauthorized: true } = sslaccept === "strict";
   if (certificatePath !== null) {
     if (!certificatePath.trim()) {
-      throw new Error("DATABASE_URL: sslcert benötigt eine CA-Datei.");
+      throw new ConfigurationError("DATABASE_URL", "DATABASE_URL: sslcert benötigt eine CA-Datei.");
     }
     let ca: Buffer;
     try {
       ca = readFileSync(certificatePath);
     } catch {
-      throw new Error("DATABASE_URL: sslcert konnte nicht gelesen werden.");
+      throw new ConfigurationError("DATABASE_URL", "DATABASE_URL: sslcert konnte nicht gelesen werden.");
     }
     ssl = { ca, rejectUnauthorized: true };
   }

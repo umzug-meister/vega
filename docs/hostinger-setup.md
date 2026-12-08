@@ -69,8 +69,8 @@ Details: [Betrieb und Konfiguration](./operations.md#datenbank).
    **24.x** auswählen.
 2. Das Vega-Repository aus dem vorgesehenen Git-Deployment bereitstellen.
    Falls der Tarif den Git-Import nicht unterstützt, die Dateien über den
-   unterstützten Hostinger-Deploymentweg übertragen. Nicht `old-app/`
-   deployen: Es ist nur Referenz und gehört nicht zur Ziel-App.
+   unterstützten Hostinger-Deploymentweg übertragen. Nur dieses
+   Repository-Root deployen; keine separaten Referenz- oder Archivverzeichnisse.
 3. Das **Repository-Root** als Arbeits-/Projektverzeichnis verwenden. Das ist
    das Verzeichnis mit `package.json`, `package-lock.json`, `apps/` und
    `prisma/`.
@@ -92,7 +92,7 @@ Details: [Betrieb und Konfiguration](./operations.md#datenbank).
    Installation und Build bleiben getrennt; es gibt keinen Root-`postinstall`-
    Build. `.npmrc` installiert mit `include=dev` die Build-Werkzeuge auch bei
    `NODE_ENV=production`. Der normale Build führt keine Migrationen, keinen
-   Seed und keinen Legacy-Import aus und startet keinen Server.
+   Seed aus und startet keinen Server.
    Falls weitere Befehlsfelder vorhanden sind, gilt:
 
    ```sh
@@ -123,7 +123,6 @@ vorübergehend erweitert:
 1. Prisma-Client generieren, TypeScript prüfen, Server und beide Frontends bauen.
 2. `npm run db:migrate:deploy` ausführen.
 3. `npm run db:seed` für den Erstadmin ausführen.
-4. `npm run db:import-legacy-catalog -- --apply` ausführen.
 
 Die Schritte waren mit `&&` verkettet, sodass ein Fehler die weiteren Schritte
 verhindert hätte. Die benötigten Werte `DATABASE_URL`, `INITIAL_ADMIN_EMAIL`
@@ -144,9 +143,8 @@ oder einen Build mit unklarer `DATABASE_URL` aktivieren.
 `INITIAL_ADMIN_EMAIL` und `INITIAL_ADMIN_PASSWORD` anschließend im hPanel
 entfernen und die App neu starten. Initialpasswort ändern und TOTP einrichten.
 
-**Nicht als regulären Releaseprozess wiederholen:** Der Legacy-Import ersetzt
-den aktuellen Katalog. Seed und Import gehören nicht zum regulären Build- oder
-Migrationsschritt.
+Der Seed dient nur der Erstinstallation und gehört nicht zum regulären
+Build- oder Migrationsschritt. Katalogdaten werden in der Admin-App gepflegt.
 Vor Datenbankänderungen eine Sicherung erstellen. Ein fehlgeschlagenes
 Deployment oder ein Commit-Revert macht Datenbankänderungen nicht rückgängig.
 
@@ -331,36 +329,39 @@ Nach dem Neustart:
    Fehlerfälle, Anhänge sowie Hostinger-Mail-API im realen Tarif verifizieren.
    Smoke-Test der Wartungsseite allein sendet keine Mail und beweist keine Zustellung.
 
-## 8. Hostinger-Cron für Archiv-Purges und Mail-Retries einrichten
+## 8. App-interner Scheduler für Archiv-Purges und Mail-Retries
 
-Im hPanel einen Cron-Job anlegen, sofern der Tarif Node-CLI-Cron-Ausführung
-unterstützt:
+Der Scheduler startet automatisch mit dem produktiven Node-App-Prozess
+(`NODE_ENV=production`). Ein separater
+Cron-Job im hPanel ist nicht erforderlich. Er läuft alle 20 Minuten nach
+Europe/Berlin-Zeit von 05:00 Uhr bis einschließlich 22:40 Uhr. Ab 23:00 Uhr
+wartet er bis zum nächsten Betriebsfenster. Der App-Prozess muss dafür
+dauerhaft laufen; nach einem Neustart wird zum nächsten geplanten Zeitpunkt
+im Betriebsfenster weitergearbeitet. Startet Hostinger mehrere App-Prozesse,
+führt nur der Prozess den Lauf aus, der den Slot in der Tabelle
+`maintenanceSlot` beansprucht; die übrigen loggen `cron-slot-claimed-elsewhere`.
 
-- **Arbeitsverzeichnis:** Repository-Root des Deployments;
-- **Befehl:** `node scripts/cron.js` (einziger Vega-Cron-Einstieg; nicht zusätzlich
-  einzelne Maintenance-Dateien einplanen);
-- **Zeitplan:** mindestens täglich; für häufigere Retries z. B. stündlich;
-- **Umgebung:** dieselben serverseitigen Runtime-Werte wie für die App,
-  insbesondere `DATABASE_URL`, `NODE_ENV`, `APP_BASE_URL`,
-  `BETTER_AUTH_SECRET`, `BETTER_AUTH_TRUSTED_ORIGINS`,
-  `CORS_ALLOWED_ORIGINS`, `HOSTINGER_MAIL_API_TOKEN` und
-  `HOSTINGER_MAILBOX_RESOURCE_ID`.
+Der Scheduler verwendet dieselben serverseitigen Runtime-Variablen wie die
+Anwendung, insbesondere `DATABASE_URL`, `APP_BASE_URL`,
+`HOSTINGER_MAIL_API_TOKEN` und `HOSTINGER_MAILBOX_RESOURCE_ID`. Separate
+Cron-Umgebungsvariablen oder Zugangsdaten sind nicht einzurichten.
 
-Cron-Umgebungen erben App-Variablen nicht zwingend. Nutze dafür hPanel-
-Runtime-/Cron-Secrets, wenn verfügbar; Secrets nicht in den Cron-Befehl
-schreiben. Vor Aktivierung den Befehl einmal manuell im Zielverzeichnis mit
-dem tatsächlichen Cron-Umgebungskontext ausführen. Erwartet werden zwei
-JSON-Zeilen: `archive-maintenance` mit den Zählern für Orders, Rechnungen,
-Gutschriften und Mahnungen sowie `mail-maintenance` mit `sent`, `failed`,
-`unknown` und `limit`. Exit-Code 0 bedeutet nur, dass beide Läufe
-abgeschlossen wurden. `unknown > 0` erfordert Betreiberprüfung; solche
-Einträge werden nicht automatisch erneut versandt.
+Jeder Lauf schreibt zwei JSON-Zeilen in das normale App-Log: `cron-start` und
+`cron-result` mit `ok`, `durationMs`, den Purge-Zählern in `archive` sowie
+`sent`, `failed`, `unknown`, `purged` und `limit` in `mail`. Fehlgeschlagene Phasen
+ergänzen `archive-maintenance-failed` bzw. `mail-maintenance-failed`. Fehler werden ohne Stack-Traces,
+Providerantworten oder Mailinhalte protokolliert. `unknown > 0` erfordert
+Betreiberprüfung; solche Einträge werden nicht automatisch erneut versandt.
+Ein fehlgeschlagener Lauf beendet den Webserver nicht.
 
-Dieser Lauf bearbeitet **Mail-Retries und Order-/Finanzbeleg-Purges**. Die
-Purges verarbeiten nur archivierte Datensätze, deren gespeichertes `purgeAt`
-erreicht ist; Order-Frist 60 Tage, Finanzfrist 30 Tage. Das Laufprotokoll
-beweist die Ausführung, aber nicht, dass ein Datensatz tatsächlich fällig war.
-Siehe [Cron-Runbook](./hostinger-mail-cron.md).
+Für eine manuelle Prüfung bleibt `node scripts/cron.js` im Deployment mit
+derselben Runtime-Konfiguration verfügbar. Der CLI-Lauf ist einmalig und
+beendet sich nach Abschluss; er muss nicht zusätzlich geplant werden.
+Der Wartungslauf bearbeitet **Mail-Retries und Order-/Finanzbeleg-Purges**.
+Die Purges verarbeiten nur archivierte Datensätze, deren gespeichertes
+`purgeAt` erreicht ist; Order-Frist 60 Tage, Finanzfrist 30 Tage. Das
+Laufprotokoll beweist die Ausführung, aber nicht, dass ein Datensatz tatsächlich
+fällig war. Siehe [Wartungslauf-Runbook](./hostinger-mail-cron.md).
 
 ## 9. Release- und Go-live-Checkliste
 
@@ -379,10 +380,10 @@ Siehe [Cron-Runbook](./hostinger-mail-cron.md).
       Berechtigungen, Quoten, CORS und Lifecycle getestet.
 - [ ] WordPress-Loader, CSP/CORS, Formular, Anfrage, Admin-Login und Bild-Upload
       End-to-End getestet.
-- [ ] Cron-Verfügbarkeit und Mail-Retry-Lauf nachgewiesen; `UNKNOWN`-Verfahren
-      bekannt.
-- [ ] `scripts/cron.js` im Hostinger-Tarif ausgeführt und Purges für archivierte Aufträge
-      (60 Tage) sowie Finanzbelege (30 Tage) mit fälligen Testdatensätzen verifiziert.
+- [ ] App-interner Scheduler und Mail-Retry-Lauf anhand der App-Logs
+      nachgewiesen; `UNKNOWN`-Verfahren bekannt.
+- [ ] Purges für archivierte Aufträge (60 Tage) sowie Finanzbelege (30 Tage)
+      mit fälligen Testdatensätzen verifiziert.
 - [ ] Externe gesetzliche Rechnungs-/Gutschriftenaufbewahrung sowie
       Backup-/Restore-Verantwortung mit den zuständigen Betreibern freigegeben.
 - [ ] Rollback-Prozess für App-Build und Datenbankmigrationen dokumentiert.
@@ -390,6 +391,6 @@ Siehe [Cron-Runbook](./hostinger-mail-cron.md).
 Weiterführend:
 
 - [Betrieb und Konfiguration](./operations.md)
-- [Mail-Retry-Cron und `UNKNOWN`-Abgleich](./hostinger-mail-cron.md)
+- [App-interner Wartungslauf und `UNKNOWN`-Abgleich](./hostinger-mail-cron.md)
 - [GCS-Bucket einrichten](./gcs-bucket-setup.md)
 - [ADR 0008 – Verwaltete Hostinger Node.js-App](./adr/0008-hostinger-deployment.md)

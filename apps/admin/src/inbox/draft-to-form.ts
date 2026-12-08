@@ -10,6 +10,7 @@ export function draftToFormValue(draft: InboxOrderDraft): OrderFormValue {
   const base = createEmptyOrder();
   return {
     ...base,
+    orderSource: "gemini",
     customer: {
       ...base.customer,
       firstName: draft.customer.firstName,

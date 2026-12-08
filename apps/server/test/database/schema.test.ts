@@ -94,6 +94,7 @@ test("fresh migrations initialize only technical sequences/settings, with the co
   const settings = await prisma.appSettings.findUniqueOrThrow({
     where: { id: 1 },
   });
+  assert.equal(settings.activeCustomerFormVersion, "v1");
   for (const key of [
     "boxCbm",
     "kleiderboxCbm",
@@ -102,6 +103,7 @@ test("fresh migrations initialize only technical sequences/settings, with the co
     "successUrl",
     "boxCalculatorUrl",
     "companyEmail",
+    "whatsappNumber",
     "emailFromName",
     "emailFromAddress",
   ] as const) {
@@ -116,6 +118,16 @@ test("fresh migrations initialize only technical sequences/settings, with the co
     prisma.catalogFurniture.count(),
   ]);
   assert.ok(counts.every((count) => count === 0));
+});
+
+test("customer form selection is stored independently of the settings revision", async () => {
+  await rollback(async (transaction) => {
+    const before = await transaction.appSettings.findUniqueOrThrow({ where: { id: 1 } });
+    await transaction.appSettings.update({ where: { id: 1 }, data: { activeCustomerFormVersion: "v2" } });
+    const after = await transaction.appSettings.findUniqueOrThrow({ where: { id: 1 } });
+    assert.equal(after.activeCustomerFormVersion, "v2");
+    assert.equal(after.revision, before.revision);
+  });
 });
 
 test("database constraints enforce unique numbers, independent copies and independently retained financial records", async () => {
@@ -389,6 +401,38 @@ test("database constraints enforce unique numbers, independent copies and indepe
     assert.ok(
       await tx.reminderEvent.findUniqueOrThrow({ where: { id: reminder.id } }),
     );
+  });
+});
+
+test("email history survives outbox retention while order purge still removes it", async () => {
+  await rollback(async (tx) => {
+    const outbox = await tx.emailOutbox.create({
+      data: {
+        id: randomUUID(),
+        kind: "OFFER",
+        recipients: ["customer@example.test"],
+        subject: "Test",
+        contentHtml: "<p>Test</p>",
+        idempotencyKey: randomUUID(),
+        nextAttemptAt: new Date(),
+      },
+    });
+    const event = await tx.emailEvent.create({
+      data: {
+        id: randomUUID(),
+        outboxId: outbox.id,
+        kind: "OFFER",
+        sentAt: new Date(),
+      },
+    });
+
+    await tx.emailOutbox.delete({ where: { id: outbox.id } });
+
+    const retained = await tx.emailEvent.findUniqueOrThrow({
+      where: { id: event.id },
+    });
+    assert.equal(retained.outboxId, null);
+    assert.equal(retained.kind, "OFFER");
   });
 });
 

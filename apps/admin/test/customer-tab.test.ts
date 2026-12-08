@@ -82,8 +82,10 @@ test("order source menu omits legacy Express, furniture-list and Umzug Ruck Zuck
     ].map((option) => option.textContent?.trim() ?? "");
     assert.deepEqual(optionLabels, [
       "individuelle",
+      "gemini",
       "CHECK24",
       "umzugruckzuck.de",
+      "schnell",
     ]);
   } finally {
     await view.cleanup();
@@ -97,6 +99,40 @@ test("customer tab displays the previous public order source", () => {
   });
 
   assert.match(html, /umzugruckzuck24\.de/u);
+});
+
+test("customer tab hides historical quick request contact preferences", () => {
+  const value = createEmptyOrder();
+  value.customer.phone = "089 123456";
+  value.details.quick = {
+    contactMethod: "whatsapp", furnitureAmount: "Ein Teil der Einrichtung",
+    boxRange: "21-40", fromLift: true, toLift: false, assemblyDetails: "",
+  };
+  assert.doesNotMatch(renderCustomerTab(value), /Kontakt bevorzugt/u);
+  value.details.quick.contactMethod = "email";
+  assert.doesNotMatch(renderCustomerTab(value), /Kontakt bevorzugt/u);
+});
+
+test("phone field offers a WhatsApp shortcut with the international number", () => {
+  const value = createEmptyOrder();
+  value.customer.phone = "089 123456";
+  const html = renderCustomerTab(value);
+  assert.match(
+    html,
+    /<a[^>]*aria-label="WhatsApp-Chat öffnen"[^>]*href="https:\/\/wa\.me\/4989123456"/u,
+  );
+  assert.match(html, /data-testid="WhatsAppIcon"/u);
+});
+
+test("phone field disables the WhatsApp shortcut without a usable number", () => {
+  const value = createEmptyOrder();
+  value.customer.phone = "0171";
+  const html = renderCustomerTab(value);
+  assert.match(
+    html,
+    /<a[^>]*aria-disabled="true"[^>]*aria-label="WhatsApp-Chat öffnen"[^>]*>/u,
+  );
+  assert.doesNotMatch(html, /wa\.me/u);
 });
 
 test("customer cards use wider vertical spacing than horizontal spacing", () => {

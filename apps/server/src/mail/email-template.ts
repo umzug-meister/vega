@@ -12,7 +12,7 @@ p { margin-block-start: 0.6rem; margin-block-end: 0.6rem; } table { width: 100%;
 .image-container { text-align: center; padding: 10px; } .image { max-width: 100%; height: auto; } .container { max-width: 700px; margin: 0 auto; background: #ececed3b; } .content, .footer { padding: 0.8rem; }
 .footer { color: #a8a8a8; background-color: #363636; font-size: 0.8rem; } .footer a { color: #a8a8a8; } .footer a:hover { color: #ffffff; } .rating { color: #ea5b27; } .centered { text-align: center; }
 .ql-align-right { text-align: right; } .ql-align-center { text-align: center; }
-</style></head><body><div class="container"><div class="image-container"><img class="image" style="width: 360px" alt="Umzug Ruck Zuck" src="https://umzugruckzuck.de/wp-content/uploads/2026/06/Logo-147.svg" /></div><div class="content">{{content}}<br /><p>Freundliche Grüße, <br />{{signature}}Ihr Umzug Ruck Zuck Team.</p></div><div class="footer"><p class="centered">Mobil: <a href="tel:+4917610171990">+49 176 101 719 90</a></p><p class="centered">Telefon: <a href="tel:+498930642972">+49 89 306 429 72</a></p><p class="centered"><a href="https://umzugruckzuck.de/">umzugruckzuck.de</a></p><p class="centered">© Umzug Ruck Zuck. Alle Rechte vorbehalten.</p></div></div></body></html>`;
+</style></head><body><div class="container"><div class="image-container"><img class="image" style="width: 360px" alt="Umzug Ruck Zuck" src="https://umzugruckzuck.de/wp-content/uploads/2026/06/Logo-147.svg" /></div><div class="content">{{content}}<br /><p>Freundliche Grüße, <br />{{signature}}Ihr Umzug Ruck Zuck Team.</p></div><div class="footer"><p class="centered">Mobil: <a href="tel:+491639185996">+49 163 918 5996</a></p><p class="centered">Mobil: <a href="tel:+4917610171990">+49 176 101 719 90</a></p><p class="centered">Telefon: <a href="tel:+498941327731">+49 89 413 277 31</a></p><p class="centered"><a href="https://umzugruckzuck.de/">umzugruckzuck.de</a></p><p class="centered">© Umzug Ruck Zuck. Alle Rechte vorbehalten.</p></div></div></body></html>`;
 
 export function escapeHtml(value: string): string {
   return value.replace(
@@ -45,7 +45,7 @@ export function renderReplyEmail(
   signatureColor: "#000000" | "#28527A" | "#CB722F" = "#000000",
 ): string {
   const name = signatureName?.trim();
-  const signature = `<p>--</p><p style="color:${signatureColor}">Freundliche Grüße,<br>${name ? `${escapeHtml(name)}<br>` : ""}Ihr Umzug Ruck Zuck Team.</p><p>Mobil: <a href="tel:+4917610171990">+49 176 101 719 90</a></p><p>Telefon: <a href="tel:+498930642972">+49 89 306 429 72</a></p><p><a href="https://umzugruckzuck.de/">umzugruckzuck.de</a></p>`;
+  const signature = `<p>--</p><p style="color:${signatureColor}">Freundliche Grüße,<br>${name ? `${escapeHtml(name)}<br>` : ""}Ihr Umzug Ruck Zuck Team.</p><p>Mobil: <a href="tel:+491639185996">+49 163 918 5996</a></p><p>Mobil: <a href="tel:+4917610171990">+49 176 101 719 90</a></p><p>Telefon: <a href="tel:+498941327731">+49 89 413 277 31</a></p><p><a href="https://umzugruckzuck.de/">umzugruckzuck.de</a></p>`;
   const sanitizedContent = sanitizeEmailHtml(contentHtml);
   const quoteIndex = sanitizedContent.indexOf("<blockquote");
   const contentWithSignature = quoteIndex < 0

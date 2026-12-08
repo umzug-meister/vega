@@ -6,6 +6,156 @@ import { FurnitureTab } from "../src/orders/FurnitureTab.js";
 import { createEmptyOrder } from "../src/orders/order-form-types.js";
 import { mount } from "./dom-test-helpers.js";
 
+test("quick volume recalculation requires a confirmed complete list", async (context) => {
+  context.mock.method(globalThis, "fetch", async (input) =>
+    Response.json({
+      data: String(input) === "/api/catalog/furniture" ? [] : {
+        privacyUrl: null, boxCalculatorUrl: null, successUrl: null,
+        boxVolume: 0.13, wardrobeBoxVolume: null,
+        uploadsAvailable: false, placesAvailable: false,
+      },
+    }),
+  );
+  const initial = createEmptyOrder();
+  initial.details.quick = {
+    furnitureAmount: "Ein Teil der Einrichtung", boxRange: "21-40",
+    fromLift: true, toLift: false, assemblyDetails: "",
+  };
+  initial.details.furniture.volumeComplete = false;
+  initial.details.furniture.items = [{ name: "Sofa", quantity: 1, volume: 2 }];
+  function Harness() {
+    const [value, setValue] = React.useState(initial);
+    return createElement(React.Fragment, null,
+      createElement(FurnitureTab, {
+        value,
+        update: (patch) => setValue((current) => ({ ...current, ...patch })),
+        onFurnitureChange: (furniture) => setValue((current) => ({
+          ...current, details: { ...current.details, furniture },
+        })),
+      }),
+      createElement("pre", { "data-testid": "furniture" }, JSON.stringify(value.details.furniture)),
+    );
+  }
+  const view = await mount(createElement(Harness));
+  context.after(() => view.cleanup());
+  await view.flush();
+  assert.doesNotMatch(view.container.textContent ?? "", /Aufzug beim/u);
+  const button = [...view.container.querySelectorAll("button")].find((entry) => entry.textContent?.includes("Volumen neu berechnen"));
+  const checkbox = [...view.container.querySelectorAll("label")].find((entry) => entry.textContent?.includes("Möbel- und Kartonliste ist vollständig"))?.querySelector("input");
+  assert.ok(button && checkbox);
+  const furniture = () => JSON.parse(view.container.querySelector('[data-testid="furniture"]')!.textContent!);
+  await view.click(button);
+  assert.equal(furniture().volume, 2);
+  assert.equal(furniture().volumeComplete, false);
+  await view.click(checkbox);
+  await view.click(button);
+  assert.equal(furniture().volumeComplete, true);
+  const boxesLabel = [...view.container.querySelectorAll("label")].find((entry) => entry.textContent?.trim() === "Kleiderboxen")!;
+  await view.input(view.container.querySelector<HTMLInputElement>(`#${boxesLabel.htmlFor}`)!, "1");
+  assert.equal(furniture().volumeComplete, false);
+  assert.equal(checkbox.checked, false);
+  await view.click(checkbox);
+  await view.click(button);
+  assert.equal(furniture().volumeComplete, false);
+});
+
+test("quick assembly details appear in the move-in card instead of the overview", async (context) => {
+  context.mock.method(globalThis, "fetch", async (input) =>
+    Response.json({
+      data: String(input) === "/api/catalog/furniture" ? [] : {
+        privacyUrl: null, boxCalculatorUrl: null, successUrl: null,
+        boxVolume: 0.13, wardrobeBoxVolume: null,
+        uploadsAvailable: false, placesAvailable: false,
+      },
+    }),
+  );
+  const initial = createEmptyOrder();
+  initial.details.quick = {
+    furnitureAmount: "Ein Teil der Einrichtung", boxRange: "21-40",
+    fromLift: true, toLift: false,
+    assemblyDetails: "2 Betten\nSchränke (22 m Gesamtbreite)\netwas anderes",
+  };
+  function Harness() {
+    const [value, setValue] = React.useState(initial);
+    return createElement(FurnitureTab, {
+      value,
+      update: (patch) => setValue((current) => ({ ...current, ...patch })),
+      onFurnitureChange: (furniture) => setValue((current) => ({
+        ...current, details: { ...current.details, furniture },
+      })),
+    });
+  }
+  const view = await mount(createElement(Harness));
+  context.after(() => view.cleanup());
+  await view.flush();
+  const cards = [...view.container.querySelectorAll<HTMLElement>(".MuiCardContent-root")];
+  const overview = cards.find((card) => card.textContent?.includes("Angaben aus der schnellen Anfrage"));
+  const moveIn = cards.find((card) => card.textContent?.includes("Aufbau erwünscht?"));
+  assert.ok(overview && moveIn);
+  assert.doesNotMatch(overview.textContent ?? "", /Montage/u);
+  assert.deepEqual(
+    [...overview.querySelectorAll("li")].map((item) => item.textContent),
+    ["Umzugsmenge: Ein Teil der Einrichtung", "Geschätzte Kartonanzahl: 21-40"],
+  );
+  assert.match(moveIn.textContent ?? "", /Montage:/u);
+  assert.deepEqual(
+    [...moveIn.querySelectorAll("li")].map((item) => item.textContent),
+    ["2 Betten", "Schränke (22 m Gesamtbreite)", "etwas anderes"],
+  );
+  assert.equal((view.container.textContent?.match(/Montage:/gu) ?? []).length, 1);
+});
+
+test("disposal request is shown and can be edited in the departure card", async (context) => {
+  context.mock.method(globalThis, "fetch", async (input) =>
+    Response.json({
+      data: String(input) === "/api/catalog/furniture" ? [] : {
+        privacyUrl: null, boxCalculatorUrl: null, successUrl: null,
+        boxVolume: 0.13, wardrobeBoxVolume: 0.6,
+        uploadsAvailable: false, placesAvailable: false,
+      },
+    }),
+  );
+  const initial = createEmptyOrder();
+  initial.from.disposalRequested = true;
+  initial.from.disposalDetails = "Ein altes Sofa";
+  function Harness() {
+    const [value, setValue] = React.useState(initial);
+    return createElement(
+      React.Fragment,
+      null,
+      createElement(FurnitureTab, {
+        value,
+        update: (patch) => setValue((current) => ({ ...current, ...patch })),
+        onFurnitureChange: (furniture) => setValue((current) => ({
+          ...current, details: { ...current.details, furniture },
+        })),
+      }),
+      createElement("pre", { "data-testid": "address" }, JSON.stringify(value.from)),
+    );
+  }
+  const view = await mount(createElement(Harness));
+  context.after(() => view.cleanup());
+  const textarea = view.container.querySelector<HTMLTextAreaElement>("textarea");
+  assert.ok(textarea);
+  assert.equal(textarea.value, "Ein altes Sofa");
+  await view.input(textarea, "Zwei Stühle");
+  assert.equal(
+    JSON.parse(view.container.querySelector('[data-testid="address"]')!.textContent!).disposalDetails,
+    "Zwei Stühle",
+  );
+  const label = [...view.container.querySelectorAll("label")].find((item) =>
+    item.textContent?.includes("Entsorgung erwünscht?"),
+  );
+  assert.ok(label);
+  const toggle = label.querySelector("input");
+  assert.ok(toggle);
+  await view.click(toggle);
+  assert.equal(view.container.querySelector("textarea"), null);
+  const address = JSON.parse(view.container.querySelector('[data-testid="address"]')!.textContent!);
+  assert.equal(address.disposalRequested, false);
+  assert.equal(address.disposalDetails, "");
+});
+
 test("furniture input supports both free text and catalog suggestions", async () => {
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (input) => {
@@ -81,6 +231,43 @@ test("furniture input supports both free text and catalog suggestions", async ()
     ) as Array<Record<string, unknown>>;
     assert.equal(items[0]?.name, "Custom bookcase");
     assert.equal("catalogId" in items[0]!, false);
+
+    const volumeLabel = [...view.container.querySelectorAll("label")].find(
+      (entry) => entry.textContent?.trim() === "m³",
+    );
+    assert.ok(volumeLabel);
+    const volumeInput = view.container.querySelector<HTMLInputElement>(
+      `#${volumeLabel.htmlFor}`,
+    );
+    assert.ok(volumeInput);
+    const getVolume = () =>
+      (
+        JSON.parse(
+          view.container.querySelector('[data-testid="furniture-items"]')!
+            .textContent!,
+        ) as Array<Record<string, unknown>>
+      )[0]?.volume;
+    assert.equal(volumeInput.value, "");
+    await view.input(volumeInput, `${volumeInput.value}1`);
+    await view.flush();
+    assert.equal(volumeInput.value, "1");
+    assert.equal(getVolume(), 1);
+
+    await view.input(volumeInput, "");
+    await view.flush();
+    assert.equal(volumeInput.value, "");
+    assert.equal(getVolume(), 0);
+    await view.input(volumeInput, "0");
+    await view.flush();
+    assert.equal(volumeInput.value, "0");
+    assert.equal(getVolume(), 0);
+
+    await view.input(volumeInput, "");
+    await view.input(volumeInput, "3.125");
+    await view.flush();
+    assert.equal(volumeInput.value, "3.125");
+    assert.equal(volumeInput.checkValidity(), true);
+    assert.equal(getVolume(), 3.125);
 
     await view.input(input, "Sofa");
     await view.flush();

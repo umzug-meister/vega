@@ -118,6 +118,7 @@ model Order {
   customerPhone   String               @db.VarChar(64)
   source          String               @db.VarChar(32)
   data            Json
+  pdfFilename     String?              @db.VarChar(255)
   createdAt       DateTime             @default(now())
   updatedAt       DateTime             @default(now()) @updatedAt
   edited          Boolean              @default(false)
@@ -302,6 +303,7 @@ model InvoiceNumberSequence {
 
 model AppSettings {
   id               Int      @id
+  activeCustomerFormVersion String @default("v1") @db.VarChar(32)
   revision         Int      @default(0)
   boxCbm           Decimal? @db.Decimal(10, 4)
   kleiderboxCbm    Decimal? @db.Decimal(10, 4)
@@ -310,6 +312,7 @@ model AppSettings {
   successUrl       String?  @db.VarChar(2048)
   boxCalculatorUrl String?  @db.VarChar(2048)
   companyEmail     String?  @db.VarChar(254)
+  whatsappNumber   String?  @db.VarChar(16)
   emailFromName    String?  @db.VarChar(191)
   emailFromAddress String?  @db.VarChar(254)
   updatedAt        DateTime @updatedAt
@@ -363,6 +366,8 @@ model EmailOutbox {
   events          EmailEvent[]
 
   @@index([status, nextAttemptAt])
+  @@index([status, sentAt])
+  @@index([status, updatedAt])
   @@index([orderId])
   @@index([optionOrderId])
   @@index([reminderEventId])
@@ -370,9 +375,10 @@ model EmailOutbox {
 }
 
 model EmailEvent {
-  id        String      @id
-  outboxId  String
-  outbox    EmailOutbox @relation(fields: [outboxId], references: [id], onDelete: Cascade)
+  id        String       @id
+  /// Outbox rows are transient; the history event survives their deletion.
+  outboxId  String?
+  outbox    EmailOutbox? @relation(fields: [outboxId], references: [id], onDelete: SetNull)
   orderId   String?
   order     Order?      @relation(fields: [orderId], references: [id], onDelete: Cascade)
   kind      String      @db.VarChar(32)
@@ -400,6 +406,15 @@ model OrderNumberSequence {
   nextValue Int
 
   @@map("orderNumberSequence")
+}
+
+/// One row per scheduled maintenance slot; the primary key lets only one app process run it.
+model MaintenanceSlot {
+  slot      DateTime
+  claimedAt DateTime @default(now())
+
+  @@id([slot])
+  @@map("maintenanceSlot")
 }
 
 model CatalogCategory {

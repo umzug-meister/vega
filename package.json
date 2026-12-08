@@ -11,14 +11,15 @@
   "workspaces": [
     "apps/server",
     "apps/admin",
-    "apps/customer-form",
-    "packages/domain"
+    "apps/customer-form/*",
+    "packages/domain",
+    "packages/logging"
   ],
   "scripts": {
     "dev": "concurrently --kill-others --names server,admin,form --prefix-colors cyan,magenta,green \"npm:dev:server\" \"npm:dev:admin\" \"npm:dev:form\"",
     "dev:server": "npm run dev --workspace @vega/server",
     "dev:admin": "npm run dev --workspace @vega/admin",
-    "dev:form": "npm run dev --workspace @vega/customer-form",
+    "dev:form": "npm run dev --workspace @vega/customer-form-v2",
     "db:up": "docker compose up -d db",
     "db:down": "docker compose stop db",
     "db:status": "docker compose ps db",
@@ -29,17 +30,16 @@
     "db:migrate:status": "prisma migrate status",
     "db:check-schema": "prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code",
     "db:seed": "prisma db seed",
-    "db:import-legacy-catalog": "tsx prisma/import-legacy-catalog.ts",
     "auth:generate-schema": "auth generate --config apps/server/src/auth.ts --adapter prisma --output prisma/schema.prisma",
     "auth:recover-admin": "tsx prisma/recover-admin.ts",
     "build": "npm run db:generate && npm run typecheck && npm run build:server && npm run build:frontends",
     "postbuild": "node scripts/postbuild.js",
     "build:domain": "npm run build --workspace @vega/domain",
     "build:server": "npm run build --workspace @vega/server",
-    "build:frontends": "npm run build --workspace @vega/admin && npm run build --workspace @vega/customer-form",
-    "typecheck": "npm run build --workspace @vega/domain && npm run typecheck --workspace @vega/server && npm run typecheck --workspace @vega/admin && npm run typecheck --workspace @vega/customer-form && tsc --noEmit -p prisma/tsconfig.json",
+    "build:frontends": "npm run build --workspace @vega/admin && node scripts/customer-forms.js build",
+    "typecheck": "npm run build --workspace @vega/domain && npm run typecheck --workspace @vega/server && npm run typecheck --workspace @vega/admin && node scripts/customer-forms.js typecheck && tsc --noEmit -p prisma/tsconfig.json",
     "lint": "oxlint --deny correctness --allow no-unused-vars --allow no-control-regex apps packages prisma",
-    "test": "tsx --import ./apps/server/test/setup.ts --test apps/server/test/*.test.ts apps/admin/test/*.test.ts apps/customer-form/test/*.test.ts",
+    "test": "tsx --import ./apps/server/test/setup.ts --test apps/server/test/*.test.ts apps/admin/test/*.test.ts apps/customer-form/v*/test/*.test.ts",
     "test:database": "tsx --test --test-concurrency=1 apps/server/test/database/*.test.ts",
     "test:deployment": "tsx --test apps/server/test/deployment/*.test.ts",
     "cron": "node scripts/cron.js",
@@ -55,6 +55,9 @@
     "prisma": "7.10.1",
     "tsx": "4.23.15",
     "typescript": "7.0.2"
+  },
+  "dependencies": {
+    "@vega/logging": "0.1.0"
   },
   "overrides": {
     "deepmerge-ts": "8.0.2",

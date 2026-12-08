@@ -2,9 +2,88 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   hasUnchangedCustomerDateRange,
+  validateCustomerFormInput,
   validateOrderCreateInput,
 } from "../src/orders/order-input.js";
-import { orderFixture } from "./fixtures/order.js";
+import { orderFixture, quickOrderFixture } from "./fixtures/order.js";
+
+test("quick requests require the short contract and preserve qualitative data", () => {
+  const input = quickOrderFixture();
+  const parsed = validateOrderCreateInput(input, { allowMissingPhone: true });
+  assert.equal(parsed.ok, true);
+  if (!parsed.ok) return;
+  assert.deepEqual(parsed.value.details?.quick, input.details?.quick);
+  assert.deepEqual(validateCustomerFormInput(parsed.value, { quick: true }), []);
+  assert.notEqual(validateCustomerFormInput(parsed.value).length, 0);
+
+  assert.ok(validateCustomerFormInput({ ...parsed.value, customer: { ...parsed.value.customer, email: "" } }, { quick: true }).some((issue) => issue.field === "customer.email"));
+  assert.ok(validateCustomerFormInput({ ...parsed.value, customer: { ...parsed.value.customer, phone: "" } }, { quick: true }).some((issue) => issue.field === "customer.phone"));
+  const oldInput = { ...parsed.value, details: { ...parsed.value.details!, quick: { ...parsed.value.details!.quick!, contactMethod: "whatsapp" as const } } };
+  assert.equal(validateOrderCreateInput(oldInput, { allowIncomplete: true, allowStaffPricing: true }).ok, true);
+  assert.deepEqual(validateCustomerFormInput(oldInput, { quick: true }), []);
+  assert.ok(validateCustomerFormInput({ ...parsed.value, privacyAccepted: false }, { quick: true }).some((issue) => issue.field === "privacyAccepted"));
+  assert.ok(validateCustomerFormInput({ ...parsed.value, movingDate: "2026-11-16" }, { quick: true }).some((issue) => issue.field === "dateFixed"));
+});
+
+test("quick request dates use the current Berlin calendar day", () => {
+  const input = quickOrderFixture();
+  const now = new Date("2026-12-05T23:30:00Z");
+  const issues = (movingDate: string, dateFixed: boolean) =>
+    validateCustomerFormInput({
+      ...input,
+      movingDate,
+      dateFixed,
+      ...(dateFixed ? {} : { dateFrom: movingDate, dateTo: "2026-12-10" }),
+    }, { quick: true, now });
+  assert.ok(issues("2026-12-05", true).some((issue) => issue.field === "movingDate"));
+  assert.ok(issues("2026-12-05", false).some((issue) => issue.field === "dateFrom"));
+  assert.deepEqual(issues("2026-12-06", true), []);
+  assert.deepEqual(issues("2026-12-06", false), []);
+});
+
+test("quick lift types agree with the yes/no details while older requests remain valid", () => {
+  const input = quickOrderFixture();
+  const details = input.details!.quick!;
+  const selected = {
+    ...input,
+    from: { ...input.from, liftType: "2 Personen" },
+    to: { ...input.to!, liftType: "kein Aufzug" },
+    details: { ...input.details!, quick: { ...details, fromLift: true, toLift: false } },
+  };
+  const parsed = validateOrderCreateInput(selected, { allowMissingPhone: true });
+  assert.ok(parsed.ok);
+  assert.equal(parsed.value.from.liftType, "2 Personen");
+  assert.equal(parsed.value.to?.liftType, "kein Aufzug");
+  assert.deepEqual(validateCustomerFormInput(parsed.value, { quick: true }), []);
+  const inconsistent = {
+    ...parsed.value,
+    details: { ...parsed.value.details!, quick: { ...parsed.value.details!.quick!, fromLift: false, toLift: true } },
+  };
+  assert.deepEqual(
+    validateCustomerFormInput(inconsistent, { quick: true }).map((issue) => issue.field),
+    ["from.liftType", "to.liftType"],
+  );
+  assert.deepEqual(validateCustomerFormInput(input, { quick: true }), []);
+});
+
+test("quick requests reject invalid qualitative values and staff pricing", () => {
+  const input = quickOrderFixture();
+  const quick = input.details!.quick!;
+  for (const altered of [
+    { ...quick, boxRange: "25" },
+    { ...quick, furnitureAmount: "50 Prozent" },
+    { ...quick, fromLift: "2 Personen" },
+    { ...quick, contactMethod: "sms" },
+    { ...quick, assemblyDetails: "x".repeat(1001) },
+  ]) {
+    const invalid = { ...input, details: { ...input.details!, quick: altered } };
+    assert.equal(validateOrderCreateInput(invalid, { allowMissingPhone: true }).ok, false);
+  }
+  const priced = { ...input, details: { ...input.details!, basis: { ...input.details!.basis, basePrice: 50 } } };
+  assert.equal(validateOrderCreateInput(priced, { allowMissingPhone: true }).ok, false);
+  assert.equal(validateOrderCreateInput(priced, { allowMissingPhone: true, allowStaffPricing: true }).ok, true);
+  assert.equal(validateOrderCreateInput({ ...input, customer: { ...input.customer, phone: "" } }).ok, false);
+});
 
 const validOrder = {
   customer: {
@@ -50,6 +129,25 @@ test("validates order submission and strips fields outside the approved input co
   assert.equal("price" in result.value, false);
   assert.equal("unexpected" in result.value.customer, false);
   assert.deepEqual(result.value.from, validOrder.from);
+});
+
+test("validates disposal details and preserves them in the order", () => {
+  const input = {
+    ...validOrder,
+    from: { ...validOrder.from, disposalRequested: true, disposalDetails: " Altes Sofa " },
+  };
+  const result = validateOrderCreateInput(input);
+  assert.equal(result.ok, true);
+  if (result.ok) {
+    assert.equal(result.value.from.disposalRequested, true);
+    assert.equal(result.value.from.disposalDetails, "Altes Sofa");
+  }
+  for (const from of [
+    { ...input.from, disposalRequested: "ja" },
+    { ...input.from, disposalDetails: "x".repeat(5001) },
+  ]) {
+    assert.equal(validateOrderCreateInput({ ...input, from }).ok, false);
+  }
 });
 
 test("only staff orders may omit the destination address", () => {

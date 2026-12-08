@@ -5,6 +5,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import test from "node:test";
 import { AdminShell } from "../src/components/AdminShell.js";
+import { HEADER_HEIGHT, STICKY_BELOW_HEADER } from "../src/components/layout.js";
 import { OrderCreatePage } from "../src/orders/OrderCreatePage.js";
 import { AppointmentFields } from "../src/orders/AppointmentFields.js";
 import {
@@ -205,6 +206,7 @@ test("dirty documents allow only saving and clean saved documents enable follow-
               pathname,
               navigate: () => {},
               orderDirty: dirty,
+              orderPdfFilename: kind === "order" && !fresh ? "Angebot.pdf" : null,
               invoiceDirty: dirty,
               orderBusy: busy,
               invoiceBusy: busy,
@@ -226,6 +228,7 @@ test("dirty documents allow only saving and clean saved documents enable follow-
             kind === "order"
               ? [
                   saveLabel,
+                  ...(fresh ? [] : ["Angebotsnamen bearbeiten"]),
                   "Angebotskopie anlegen",
                   "PDF erzeugen",
                   "E-Mail versenden",
@@ -265,6 +268,7 @@ test("dirty documents allow only saving and clean saved documents enable follow-
 });
 
 test("small-screen order and invoice actions are grouped in the overflow menu", async () => {
+  const linkedOrderState = { orderHasSourceMail: true };
   const originalMatchMedia = window.matchMedia;
   window.matchMedia = (query: string) => ({
     matches: true,
@@ -303,6 +307,7 @@ test("small-screen order and invoice actions are grouped in the overflow menu", 
         route: orderRoute,
         pathname: orderRoute.path,
         navigate: () => {},
+        ...linkedOrderState,
         orderIsCopy: true,
         children: null,
       }),
@@ -568,13 +573,30 @@ test("sidebar navigation starts with consistent spacing after the brand", async 
     source,
     /<Divider sx=\{\{ mb: 1 \}\} \/>\s*<List disablePadding>/u,
   );
-  assert.match(source, /height: \{ xs: 58, md: 68 \}/u);
+  assert.match(source, /height: HEADER_HEIGHT/u);
+  assert.match(source, /minHeight: HEADER_HEIGHT/u);
+  assert.equal(HEADER_HEIGHT, 52);
   const ordersNavigationItem = source.slice(
     source.indexOf('aria-label="Aufträge"'),
     source.indexOf('aria-label="Rechnungen"'),
   );
   assert.ok(ordersNavigationItem.includes('primary="Aufträge"'));
   assert.doesNotMatch(ordersNavigationItem, /<Divider/u);
+});
+
+test("order family links and tabs stay visible below the fixed header", async () => {
+  const source = await readFile(
+    new URL("../src/orders/OrderCreatePage.tsx", import.meta.url),
+    "utf8",
+  );
+  const stickyStart = source.indexOf("sx={STICKY_BELOW_HEADER}");
+  assert.ok(stickyStart > 0);
+  const stickyBlock = source.slice(stickyStart, stickyStart + 1200);
+  assert.ok(stickyBlock.includes("<OrderFamilyLinks"));
+  assert.ok(stickyBlock.includes("<SectionTabs"));
+  assert.equal(STICKY_BELOW_HEADER.top, HEADER_HEIGHT);
+  assert.equal(STICKY_BELOW_HEADER.position, "sticky");
+  assert.equal(STICKY_BELOW_HEADER.bgcolor, "background.default");
 });
 
 test("archived orders offer PDF and restoration without editing", async () => {

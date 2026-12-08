@@ -58,18 +58,40 @@ PDF, Kopie, Archivieren und Rechnungserstellung werden erst nach erfolgreichem
 Speichern freigegeben und speichern nicht implizit. Während Lade-/Speichervorgängen
 oder bei Ladefehlern sind alle Dokumentaktionen gesperrt. E-Mail folgt
 denselben Sperrregeln: Beim Auftrag öffnet ein Menü „Angebot versenden",
-„Absage versenden", bei Aufträgen mit Ursprungsmail zusätzlich „Als Antwort
-auf Mail senden" und – nur bei Angebotskopien – „2 Angebote versenden"; bei
+„Absage versenden" und – nur bei Angebotskopien – „2 Angebote versenden"; bei
 Rechnungen (Admin-only) „Rechnung versenden". Der Versanddialog lädt einen
 serverseitigen Entwurf, lässt Empfänger, Betreff und Text bearbeiten und sendet
 über die Outbox. Der Auftragseditor zeigt Links zwischen Ursprungsauftrag und
-seinen Kopien. Auf kleinen Bildschirmen sind alle verfügbaren
+seinen Kopien. Antworten auf E-Mails sind ausschließlich im Postfach nach
+Auswahl einer E-Mail verfügbar, nicht im E-Mail-Menü des Auftragseditors.
+Der Angebotsversand aus dem Postfach antwortet auf die ausgewählte,
+mit dem Auftrag verknüpfte E-Mail. Auf kleinen Bildschirmen sind alle verfügbaren
 Dokumentaktionen einschließlich der einzelnen E-Mail-Aktionen erreichbar;
 dieselben Sperr- und Rollenregeln gelten. In aktiven und archivierten
 Auftragslisten steht eine angegebene Firma vor dem Kundennamen.
 In der ausgeklappten Admin-Seitenleiste stehen analoge Uhren mit aktuellen
 Ortszeiten: München oben, Minsk, Kaliningrad und Warna darunter. Die Anzeige
-nutzt Ortszeitzonen und berücksichtigt Sommer- und Winterzeit automatisch.
+nutzt Ortszeitzonen und berücksichtigt Sommer- und Winterzeit automatisch. Im
+Profil unter „Darstellung“ lässt sich die Anzeige der Weltuhren für den
+jeweiligen Browser ein- und ausschalten; die Auswahl wird nur lokal gespeichert.
+
+Vor dem ersten Angebots-PDF-Download oder dem Öffnen eines Angebots-
+Versanddialogs fragt ein kleines Modal nach dem Dateinamen. Es ist mit dem
+bisherigen Standardnamen ohne `.pdf` vorbelegt; die Endung steht als fester,
+nicht editierbarer Zusatz rechts im Eingabefeld. „OK“ speichert den Namen am Auftrag und
+setzt die gewünschte Aktion fort; „Abbrechen“ führt weder Download noch
+Dialogöffnung aus. Die Endung `.pdf` wird ergänzt. Weitere Downloads,
+Mailentwürfe und PDF-Anhänge verwenden den gespeicherten Namen ohne erneute
+Abfrage, auch nach Bearbeitungen. Kopien starten ohne eigenen Dateinamen.
+Der gespeicherte Name wird ohne `.pdf` mittig in der Auftrags-Navbar angezeigt.
+Beim Hover oder Tastaturfokus erscheint ein Bearbeitungsstift; auf Touchgeräten
+ist er dauerhaft sichtbar. Er öffnet denselben Dialog mit dem aktuellen Namen.
+„OK“ speichert die Änderung und aktualisiert Navbar und künftige PDF-/Mailnamen;
+„Abbrechen“ behält den gespeicherten Namen. Dieselben Dirty-/Busy-Sperren gelten.
+Gleichzeitige Namensänderungen vergleichen den bisherigen Namen atomar.
+Der Name ist separate Metadaten: Auftragsrevision, Bearbeitungsflag und
+PDF-Bearbeitungsdatum bleiben unverändert. Auch im Archiv kann der erste
+Dateiname für den PDF-Download festgelegt werden; Fachdaten bleiben gesperrt.
 
 Archivierte Aufträge und Rechnungen sind nicht bearbeitbar. Die Archivlisten
 bieten PDF-Download zum Drucken sowie Wiederherstellung und zeigen das
@@ -90,18 +112,31 @@ und ist in der Admin-Bearbeitung schreibgeschützt. Die Admin-API weist
 Die Verpackungsverwaltung zeigt dieselben Artikel wie das Kundenformular.
 Öffentlich sichtbare Artikel stehen in Formularreihenfolge; ausgeblendete
 Artikel bleiben in einem gesondert gekennzeichneten Bereich bearbeitbar. Die
-Vorschau im Bearbeitungsdialog aktualisiert sich während der Eingabe. Der Server
+Vorschau im Bearbeitungsdialog aktualisiert sich während der Eingabe. Die
+Verpackungsverwaltung zeigt umschaltbare Ansichten für die
+Kundenformularversionen V1 und V2; die gewählte Version gilt auch für die
+Vorschau im Bearbeitungsdialog. Der Server
 normalisiert Beschreibungen mit derselben HTML-Allowlist wie im E-Mail-Editor;
 der Formularclient rendert nur diese Ausgabe. Optionale HTTP(S)-Medienlinks
 werden im Kundenformular und in der Admin-Vorschau ohne Referrer geladen.
 
 Der Möbelkatalog enthält neben ID und Kategoriezuordnungen nur Name, Volumen,
-Schrittgröße in Vielfachen von 0,5 (Minimum 0,5, Standard 1) und Sortierung
+Schrittgröße 0,5 oder 1 (Standard 1) und Sortierung
 (Standard 0) sowie die Kategoriezuordnungen in Kategorie-Sortierung, bei
 Gleichstand nach ID.
 Gewicht, Montage-/Aufpreise und die bisherigen Möbel-Flags entfallen aus
 DTOs, Eingaben und Datenbank. Die Migration setzt bisher leere Schrittgrößen
 auf 1; vorhandene Kategoriezuordnungen bleiben erhalten.
+Im Möbelkatalog-Dialog wird die Schrittgröße als Auswahl zwischen 0,5 und 1
+dargestellt. Der Server weist andere Werte bei Anlage und Änderung zurück.
+Bereits gespeicherte andere Schrittgrößen werden nicht automatisch geändert;
+beim Bearbeiten muss eine der beiden zulässigen Optionen gewählt werden.
+Im Auftragseditor akzeptiert das m³-Feld einer Möbelposition nichtnegative
+Dezimalwerte ohne feste Schrittgröße; Mengen- und Katalogregeln bleiben unverändert.
+Ein gespeicherter Wert 0 wird beim Laden als leeres Feld angezeigt; eine explizit
+eingegebene 0 bleibt während der Bearbeitung sichtbar. Leeren setzt den Wert auf 0.
+Dasselbe Eingabeverhalten gilt für das Volumen beim Anlegen und Bearbeiten
+von Möbelkatalogeinträgen; die Volumeneingabe bleibt in 0,01-m³-Schritten möglich.
 
 Die Profilseite bietet Profil, Passwort und OTP-Einstellungen als drei getrennte
 Änderungsformulare.
@@ -133,7 +168,8 @@ WordPress bleibt CMS und Einbettungsfläche. Es ist nicht länger Order-Backend,
 - Better Auth-Routen und Session-Cookies auf Vega hosten.
 - Öffentliche und geschützte API-Router getrennt registrieren.
 - Request-ID, strukturierte Logs, Rate-Limits, CSP und Security-Headers zentral konfigurieren.
-- Tägliche interne Maintenance-Ausführung über Hostinger Cron; kein ungeschützter öffentlicher Purge-Endpunkt.
+- Node-Laufzeit, Wartungsbefehle und Vega-Skripte verwenden denselben Pino-JSON-Logger. Bibliotheksdiagnosen nur über unterstützte Hooks und mit freigegebenen Feldern übernehmen; Browser-, Tool- und Hosting-Ausgabe bleibt getrennt (siehe [Betriebsdokumentation](./operations.md#fehlerlogs-und-diagnose)).
+- Interner Maintenance-Scheduler im Node-Prozess: alle 20 Minuten von 05:00 bis vor 23:00 Uhr Europe/Berlin; kein ungeschützter öffentlicher Purge-Endpunkt.
 
 ### Domain Services
 
@@ -156,7 +192,10 @@ WordPress bleibt CMS und Einbettungsfläche. Es ist nicht länger Order-Backend,
 - Settings Service: versionierter Singleton für die sechs aktiven
   Legacy-Optionen (`boxCbm`, `kleiderboxCbm`, `origin`, `dataPrivacyUrl`,
   `successUrl`, `boxCalculatorUrl`) und freigegebene Mailwerte
-  (`companyEmail`, `emailFromName`, `emailFromAddress`). Änderung nur durch
+  (`companyEmail`, `emailFromName`, `emailFromAddress`) sowie die öffentliche
+  `whatsappNumber` im internationalen Format. Firmenempfänger und
+  WhatsApp-Nummer stehen dem Kundenformular für die Kontaktlinks zur Verfügung.
+  Änderung nur durch
   Admins, Konfliktschutz über Revision; leere Werte bleiben unkonfiguriert.
 - PDF Service: Rechnungen werden serverseitig aus aktuellen DB-Daten im
   übernommenen Legacy-Layout erzeugt; Gutschrift- und Mahn-PDFs ebenso.
@@ -214,6 +253,21 @@ Alle Rechte werden im Backend geprüft. `Admin` hat alle Rechte; `Kundenberater`
   Beziehungen transaktional geschrieben; API-Reads und Rechnungsadressen
   verwenden die relationalen Werte. Der validierte Formularsnapshot bleibt
   für die übrigen Details erhalten.
+- V2-Kunden können beim Auszug Entsorgung anfragen und optional beschreiben.
+  Wunsch und Beschreibung werden als validierte Auszugsadressdetails gespeichert
+  und im Admin-Auftrag beim Auszug angezeigt und bearbeitet; daraus entsteht
+  keine automatische Preisposition.
+- Die Kundenformulare verwenden die freigegebene Farbpalette: Chocolate
+  `#CA7232`, Dusk Blue `#1C5383`, Beige `#F2F3D9`, Deep Forest `#034732`
+  und Sea Green `#008148`. Im V2-Schnellformular ist Sea Green die
+  Primärfarbe; das detaillierte V2-Formular verwendet Dusk Blue. Die
+  Auswahlkarten zeigen die Primärfarbe des jeweiligen Formulars auf einem
+  stark aufgehellten Hintergrund und einen rechts ausgerichteten
+  „Auswählen“-Chip in der jeweiligen Primärfarbe; die Überschrift der
+  V2-Auswahl verwendet Deep Forest.
+- Die schnelle V2-Variante ist eine einseitige öffentliche Anfrage mit der
+  Quelle `schnell`. Der gesondert validierte Vertrag und die Abbildung stehen in
+  [ADR 0003](./adr/0003-wordpress-einbettung-und-public-api.md).
 - Nach der serverseitigen Katalognormalisierung wird der gesamte Auftrag
   erneut validiert, bevor Nummer oder Datensatz geschrieben werden.
   Bereits gespeicherte Katalogpositionen bleiben historische Snapshots,
@@ -320,6 +374,9 @@ Alle Rechte werden im Backend geprüft. `Admin` hat alle Rechte; `Kundenberater`
   Aktionen umfassen Anlage, Bearbeitung, Kopie, Archivierung, Wiederherstellung
   und Rechnungs-PDF-Export. Order-Purge entfernt seine Events.
 - `EmailOutbox`/`EmailEvent` hält Retry-Zustand und erfolgreichen Versand inkl. Benutzer/Aktion/Zeitpunkt.
+  `EmailEvent` bleibt als schlanker Verlaufsdatensatz auch nach dem Löschen der
+  Outbox-Zeile erhalten (`outboxId` wird `NULL`); Mailinhalte werden nicht
+  dauerhaft vorgehalten.
 - Nur nachweislich nicht gesendete Mails sind automatisch wiederholbar.
   `UNKNOWN` blockiert Wiederholung; Recovery erfolgt operatorgestützt und
   protokolliert nach Providerabgleich. Statuschecks schicken keine Mailtexte
@@ -328,9 +385,12 @@ Alle Rechte werden im Backend geprüft. `Admin` hat alle Rechte; `Kundenberater`
   abzufangen (siehe `hostinger-mail-cron.md`).
 - Auftragseigene Outbox-Inhalte und Mailereignisse werden beim Order-Purge
   ebenfalls gelöscht. Nicht auftragsgebundene Auth-Mails sind davon unabhängig.
-- Katalog-/Preisstammdaten werden manuell gepflegt; der ausdrücklich gestartete
-  Legacy-Katalogimport ersetzt den vollständigen Katalog (siehe
-  `operations.md`), nicht Auftrags- oder Kundendaten.
+  Erfolgreich versendete Outbox-Zeilen werden 24 Stunden nach `sentAt`
+  entfernt; nicht eingereihte oder aufgelöste Zeilen nach 24 Stunden,
+  abgelehnte nach 30 Tagen. `PENDING`, `FAILED`, `SENDING` und `UNKNOWN`
+  bleiben bis zur Klärung stehen. Die zugehörigen `EmailEvent`-Verlaufszeilen
+  überleben die Outbox-Löschung.
+- Katalog-/Preisstammdaten werden manuell gepflegt.
 
 ## API-Sicherheitsgrenze
 
@@ -339,6 +399,9 @@ Alle Rechte werden im Backend geprüft. `Admin` hat alle Rechte; `Kundenberater`
 - Einzige öffentliche Google-Ausnahme: `POST /api/customer-form/places/autocomplete` und
   `POST /api/customer-form/places/address` (DE/AT-Filter, Session-Token, Antwortprojektion auf
   `street`/`postalCode`/`city`, Rate-Limit, `Cache-Control: no-store`, manueller Fallback).
+  Mit `scope: "address"` beschränkt der Autocomplete-Aufruf die Vorschläge auf Straßen, Adressen
+  und Gebäude (`route`, `street_address`, `premise`); die Adressfelder des Kundenformulars nutzen das.
+  Leere Teile eines Ergebnisses überschreiben keine bereits eingegebenen Felder.
   Kein generischer Google-Proxy, kein Place-Speicher, kein öffentlicher Order-Read.
 - `admin` Router verlangen gültige Better-Auth-Session plus Rollen-/Capability-Check.
 - Die Streckenberechnung unter `/api/admin/routes` (Depot → 1–4 Umzugsadressen → Depot,
@@ -355,7 +418,9 @@ Alle Rechte werden im Backend geprüft. `Admin` hat alle Rechte; `Kundenberater`
 - Server-Schema validiert jedes Eingabefeld, IDs, Zahlen/Preise, Arrays, Upload-Claims und Payload-Größen.
 - Finanzdaten verlangen echte Kalenderdaten, endliche nichtnegative Zahlen
   und Beträge innerhalb der Datenbankgrenzen; auch Zeilen- und Gesamtsummen
-  werden geprüft. Fehlerhafte JSON-Bodies liefern `400`, zu große `413`
+  werden geprüft. Ausnahme: Rechnungs- und Gutschriftpositionen dürfen negative
+  Einzelpreise haben, solange der Gesamtbetrag nichtnegativ bleibt (ADR 0005).
+  Fehlerhafte JSON-Bodies liefern `400`, zu große `413`
   und nicht unterstützte Body-Encoding-/Charset-Angaben `415`, keine `500`.
 - HTTP-Logs enthalten nur Methoden, bereinigte Pfade, Request-ID,
   Fehlerklasse/-kategorie, Fehlercodes/Status und explizit freigegebene,
@@ -367,14 +432,19 @@ Alle Rechte werden im Backend geprüft. `Admin` hat alle Rechte; `Kundenberater`
 
 - Die WordPress-Seite behält einen Script-Mountpoint/Loader; kein iframe.
 - Der Loader auf Vega stellt absolute CSS-/JS-/API-Pfade zur Verfügung.
-- Der Formular-Build wird aus `apps/customer-form` erzeugt und vom Node-App-Deployment ausgeliefert.
+- Jede Formularversion liegt als eigenständige App unter `apps/customer-form/vN`.
+  Das Deployment baut alle Versionen. Administratoren wählen unter Wartung
+  genau eine aktive Version; der unveränderte Loader liest die Auswahl bei
+  jedem Aufruf aus der Datenbank. Direkte Versionslinks bleiben öffentlich.
+  Builds werden bei Änderungen ersetzt; alte Assets werden nicht archiviert.
 - Der eingebettete Möbel-/Volumenrechner ist seit der ausdrücklichen Freigabe
   vom 2026-10-09 Teil des langen Formulars, kein eigenständiger neuer Flow.
 - Formularoptionen stammen aus einer expliziten Safe-Projektion, nicht aus
   einem generischen öffentlichen Optionsendpunkt. Möbelvolumen wird beim
   Kundeneingang aus Katalog und gespeicherten Kartonvolumina serverseitig
-  normalisiert. Fehlende Kartonvolumina werden als unvollständiges Volumen
-  gekennzeichnet, nicht als vollständig berechnete Nullwerte dargestellt.
+  normalisiert. Fehlende Kartonvolumina und Anfragen ohne Möbel- oder
+  Kartonangaben werden als unvollständiges Volumen gekennzeichnet, nicht als
+  vollständig berechnete Nullwerte dargestellt.
 - Loader-Basis und Hostnamen werden zur Laufzeit aufgelöst. Kein Hostname in Vite-Variablen, die in Clientassets gebündelt werden.
 - CORS erlaubt nur die konfigurierte produktive WordPress-Origin und explizite nichtproduktive Test-Origin.
 - Das WordPress-Plugin soll keine alten öffentlichen Order-/Options-REST-Routen in der neuen Integration weiterverwenden.
@@ -389,11 +459,14 @@ Alle Rechte werden im Backend geprüft. `Admin` hat alle Rechte; `Kundenberater`
 | Audit eines Auftrags                   | minimaler Aktionsdatensatz; zusammen mit Order-Purge entfernt                                                                                                 |
 | GCS-Objekt                             | keine Order-Purge-Kaskade; Lifecycle nach 180 Tagen ab Upload                                                                                                 |
 | Rechnung, Gutschrift, Mahnungsereignis | Admin-Archivierung und Restore; einheitlicher App-Purge 30 Tage nach Archivierung. Externe gesetzliche Archivierung bleibt Betreiberprozess und Go-live-Gate. |
+| E-Mail-Outbox                          | Erfolgreich versendet: Zeile 24 h nach Versand löschen; abgebrochen/nicht eingereiht: 24 h; abgelehnt: 30 Tage. Mailtext und Anhänge abgelehnter Mails werden sofort geleert. `PENDING`/`FAILED`/`SENDING`/`UNKNOWN` bleiben bis zur Klärung. Verlauf bleibt über `EmailEvent`. |
 | Invoice PDF                            | bei Bedarf aus aktuellem DB-Stand; nicht persistent in App/GCS                                                                                                |
 
-Der zentrale Einstieg `scripts/cron.js` verarbeitet täglich abgelaufene archivierte
-Datensätze und Mail-Retries. Jeder Purge-Delete ist auf `archivedAt` und
-`purgeAt <= now` beschränkt und damit idempotent; nach einem Teilfehler kann
-derselbe Lauf sicher erneut gestartet werden. Im Hostinger-Tarif ist der Aufruf
-von `node scripts/cron.js` vor Go-live nachzuweisen; es gibt keinen öffentlichen
-Purge-Endpunkt.
+Der Node-App-Prozess startet den Maintenance-Scheduler nach dem Serverstart.
+Er führt alle 20 Minuten zwischen 05:00 und 23:00 Uhr Europe/Berlin
+Archiv-Purges, fällige Mail-Retries und die Outbox-Aufbewahrung aus. Laufen mehrere App-Prozesse,
+führt über einen Datenbank-Claim je Slot (`maintenanceSlot`) nur einer den
+Lauf aus; `scripts/cron.js` bleibt als manueller Einstieg für Prüfungen
+erhalten. Jeder Purge-Delete ist auf `archivedAt` und `purgeAt <= now`
+beschränkt und damit idempotent; nach einem Teilfehler kann der nächste Lauf
+sicher erneut gestartet werden. Es gibt keinen öffentlichen Purge-Endpunkt.

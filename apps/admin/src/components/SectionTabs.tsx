@@ -1,4 +1,5 @@
 import { Box, Tab, Tabs } from "@mui/material";
+import { STICKY_BELOW_HEADER } from "./layout.js";
 
 export interface SectionTab {
   label: string;
@@ -27,11 +28,8 @@ export function SectionTabs({
       sx={
         sticky
           ? {
-              position: "sticky",
-              top: { xs: 58, md: 68 },
-              zIndex: 2,
+              ...STICKY_BELOW_HEADER,
               pb: 3,
-              backgroundColor: "transparent",
             }
           : { pb: 2 }
       }

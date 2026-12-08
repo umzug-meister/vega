@@ -81,6 +81,12 @@ export async function queueMail(input: QueueMailInput): Promise<string> {
 // Leave room for preflight, provider timeout and the short final DB transaction.
 export const MAIL_SENDING_STALE_MS = HOSTINGER_MAIL_TIMEOUT_MS + 60_000;
 
+/** Delivered rows keep their content only for operational status checks. */
+export const MAIL_OUTBOX_CONTENT_RETENTION_MS = 24 * 60 * 60 * 1000;
+/** Rejected rows stay visible for operator diagnosis, then disappear. */
+export const MAIL_OUTBOX_REJECTED_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
+export const MAIL_OUTBOX_PURGE_BATCH_SIZE = 250;
+
 export async function recoverStaleMailClaims(
   now = new Date(),
   id?: string,
@@ -193,6 +199,8 @@ export async function deliverOutboxMail(
         where: { id },
         select: { attempts: true },
       });
+      const rejected =
+        deliveryError.outcome === "NOT_SENT" && !deliveryError.retryable;
       await prisma.emailOutbox.updateMany({
         where: { id, lockedAt, status: { in: ["SENDING", "UNKNOWN"] } },
         data: {
@@ -205,6 +213,11 @@ export async function deliverOutboxMail(
           ...(deliveryError.outcome === "UNKNOWN" ? {} : { lockedAt: null }),
           lastErrorCode: deliveryError.code,
           nextAttemptAt: nextRetryAt(row?.attempts ?? 1),
+          // A rejected mail is never retried; only its identification metadata
+          // stays available in the admin status view.
+          ...(rejected
+            ? { contentHtml: "", attachments: Prisma.DbNull }
+            : {}),
         },
       });
     } catch {
@@ -227,9 +240,19 @@ export interface MailMaintenanceResult {
   unknown: number;
 }
 
+export interface MailMaintenanceProgress {
+  processed: number;
+  total: number;
+  sent: number;
+  failed: number;
+}
+
+export type MailProgressReporter = (progress: MailMaintenanceProgress) => void;
+
 export async function deliverDueOutboxMail(
   mailService: MailService,
   limit = 25,
+  onProgress?: MailProgressReporter,
 ): Promise<MailMaintenanceResult> {
   await recoverStaleMailClaims();
   const due = await prisma.emailOutbox.findMany({
@@ -243,6 +266,7 @@ export async function deliverDueOutboxMail(
   });
   let sent = 0;
   let failed = 0;
+  let processed = 0;
   for (const { id } of due) {
     try {
       if ((await deliverOutboxMail(id, mailService)) === "sent") sent += 1;
@@ -250,11 +274,131 @@ export async function deliverDueOutboxMail(
       if (!(error instanceof MailDeliveryError)) throw error;
       failed += 1;
     }
+    processed += 1;
+    onProgress?.({ processed, total: due.length, sent, failed });
   }
   const unknown = await prisma.emailOutbox.count({
     where: { status: "UNKNOWN" },
   });
   return { sent, failed, unknown };
+}
+
+async function purgeInBatches(
+  batchSize: number,
+  loadIds: () => Promise<Array<{ id: string }>>,
+  deleteIds: (ids: string[]) => Promise<{ count: number }>,
+): Promise<number> {
+  let total = 0;
+  for (;;) {
+    const rows = await loadIds();
+    if (rows.length === 0) break;
+    const deleted = await deleteIds(rows.map((row) => row.id));
+    total += deleted.count;
+    // A row changed state between selection and deletion: stop instead of
+    // repeatedly selecting the same non-deletable rows.
+    if (rows.length < batchSize || deleted.count === 0) break;
+  }
+  return total;
+}
+
+/**
+ * Removes terminal outbox rows once their operational purpose has ended.
+ * EmailEvent history is intentionally decoupled from this lifecycle.
+ * PENDING, FAILED, SENDING and UNKNOWN must never be deleted automatically;
+ * REJECTED stays for 30 days so the admin status view can identify the mail.
+ */
+export async function purgeTerminalOutboxMail(
+  now = new Date(),
+  batchSize = MAIL_OUTBOX_PURGE_BATCH_SIZE,
+): Promise<number> {
+  const size = Math.max(1, Math.floor(batchSize));
+  const sentCutoff = new Date(now.getTime() - MAIL_OUTBOX_CONTENT_RETENTION_MS);
+  const rejectedCutoff = new Date(
+    now.getTime() - MAIL_OUTBOX_REJECTED_RETENTION_MS,
+  );
+
+  const sent = await purgeInBatches(
+    size,
+    () =>
+      prisma.emailOutbox.findMany({
+        where: { status: "SENT", sentAt: { lte: sentCutoff } },
+        select: { id: true },
+        orderBy: { sentAt: "asc" },
+        take: size,
+      }),
+    (ids) =>
+      prisma.emailOutbox.deleteMany({
+        where: { id: { in: ids }, status: "SENT", sentAt: { lte: sentCutoff } },
+      }),
+  );
+
+  const abandoned = await purgeInBatches(
+    size,
+    () =>
+      prisma.emailOutbox.findMany({
+        where: {
+          status: { in: ["NOT_QUEUED", "RESOLVED"] },
+          updatedAt: { lte: sentCutoff },
+        },
+        select: { id: true },
+        orderBy: { updatedAt: "asc" },
+        take: size,
+      }),
+    (ids) =>
+      prisma.emailOutbox.deleteMany({
+        where: {
+          id: { in: ids },
+          status: { in: ["NOT_QUEUED", "RESOLVED"] },
+          updatedAt: { lte: sentCutoff },
+        },
+      }),
+  );
+
+  const rejected = await purgeInBatches(
+    size,
+    () =>
+      prisma.emailOutbox.findMany({
+        where: { status: "REJECTED", updatedAt: { lte: rejectedCutoff } },
+        select: { id: true },
+        orderBy: { updatedAt: "asc" },
+        take: size,
+      }),
+    (ids) =>
+      prisma.emailOutbox.deleteMany({
+        where: {
+          id: { in: ids },
+          status: "REJECTED",
+          updatedAt: { lte: rejectedCutoff },
+        },
+      }),
+  );
+
+  // History without an order is not shown anywhere and only keeps metadata.
+  const orphanEvents = await purgeInBatches(
+    size,
+    () =>
+      prisma.emailEvent.findMany({
+        where: {
+          outboxId: null,
+          orderId: null,
+          sentAt: { lte: sentCutoff },
+        },
+        select: { id: true },
+        orderBy: { sentAt: "asc" },
+        take: size,
+      }),
+    (ids) =>
+      prisma.emailEvent.deleteMany({
+        where: {
+          id: { in: ids },
+          outboxId: null,
+          orderId: null,
+          sentAt: { lte: sentCutoff },
+        },
+      }),
+  );
+
+  return sent + abandoned + rejected + orphanEvents;
 }
 
 function parseRecipients(value: Prisma.JsonValue): { to: string[]; cc: string[] } {

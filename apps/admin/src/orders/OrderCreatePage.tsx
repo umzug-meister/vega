@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Stack } from "@mui/material";
+import { Box, Stack } from "@mui/material";
 import type {
   AdminOrderDetail,
   CreateOrderInput,
@@ -11,6 +11,7 @@ import type {
 import { AdminAlert as Alert } from "../components/AdminNotifications.js";
 import { useAdminNotification } from "../components/AdminNotifications.js";
 import { SectionTabs } from "../components/SectionTabs.js";
+import { STICKY_BELOW_HEADER } from "../components/layout.js";
 import { AddressesTab } from "./AddressesTab.js";
 import { BasisTab } from "./BasisTab.js";
 import {
@@ -30,6 +31,7 @@ import {
   downloadOrderPdf,
   saveAndFetchOrderPdf,
 } from "./order-pdf-download.js";
+import { useOrderPdfFilename } from "./useOrderPdfFilename.js";
 
 const tabNames = [
   "Kunde",
@@ -43,12 +45,18 @@ const tabNames = [
 
 function toFormValue(data: CreateOrderInput): OrderFormValue {
   const base = createEmptyOrder();
+  const from = { ...base.from, ...data.from };
+  const to = data.to ? { ...base.to, ...data.to } : undefined;
+  if (data.details?.quick && data.from.liftType === undefined)
+    delete from.liftType;
+  if (data.details?.quick && data.to && data.to.liftType === undefined && to)
+    delete to.liftType;
   return {
     ...base,
     ...data,
     customer: { ...base.customer, ...data.customer },
-    from: { ...base.from, ...data.from },
-    to: data.to ? { ...base.to, ...data.to } : undefined,
+    from,
+    to,
     details: data.details ?? base.details,
   };
 }
@@ -84,7 +92,7 @@ interface OrderCreatePageProps {
   onDirtyChange: (dirty: boolean) => void;
   onBusyChange: (busy: boolean) => void;
   onCopyChange?: (isCopy: boolean) => void;
-  onSourceMailChange?: (hasSourceMail: boolean) => void;
+  onPdfFilenameChange?: (filename: string | null) => void;
   dirty: boolean;
   orderNumber?: number;
   /** Prefilled values for a new order (e.g. from the Postfach analysis). */
@@ -182,7 +190,7 @@ export function OrderCreatePage({
   onDirtyChange,
   onBusyChange,
   onCopyChange,
-  onSourceMailChange,
+  onPdfFilenameChange,
   dirty,
   orderNumber,
   initialValue,
@@ -195,6 +203,12 @@ export function OrderCreatePage({
   const [pricingBusy, setPricingBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const notify = useAdminNotification();
+  const { ensurePdfFilename, filenameDialog } = useOrderPdfFilename(
+    orderNumber,
+    (number, filename) => {
+      if (number === orderNumber) onPdfFilenameChange?.(filename);
+    },
+  );
   const [loading, setLoading] = useState(orderNumber !== undefined);
   const [loadFailed, setLoadFailed] = useState(false);
   const [revision, setRevision] = useState<number | null>(null);
@@ -242,7 +256,7 @@ export function OrderCreatePage({
         valueRef.current = loaded;
         setValue(loaded);
         onCopyChange?.(body.data.isCopy);
-        onSourceMailChange?.(body.data.hasSourceMail);
+        onPdfFilenameChange?.(body.data.pdfFilename);
         onDirtyChange(false);
       })
       .catch(() => {
@@ -257,7 +271,7 @@ export function OrderCreatePage({
     return () => {
       cancelled = true;
     };
-  }, [navigate, onCopyChange, onSourceMailChange, onDirtyChange, orderNumber]);
+  }, [navigate, onCopyChange, onPdfFilenameChange, onDirtyChange, orderNumber]);
 
   function update(patch: Partial<OrderFormValue>) {
     const next = { ...valueRef.current, ...patch };
@@ -434,6 +448,7 @@ export function OrderCreatePage({
       const savedValue = toFormValue(saved.data);
       valueRef.current = savedValue;
       setValue(savedValue);
+      onPdfFilenameChange?.(saved.pdfFilename);
       onDirtyChange(false);
       const needsPricingReview =
         pricingNeedsReview || body.pricingWarning !== undefined;
@@ -554,6 +569,7 @@ export function OrderCreatePage({
     setError(null);
     try {
       if (exportPdf && orderNumber !== undefined) {
+        if (!await ensurePdfFilename(orderNumber)) return;
         if (
           (value.from.parkingSlot || value.to?.parkingSlot) &&
           !value.details.conditions.some((condition) =>
@@ -593,38 +609,44 @@ export function OrderCreatePage({
       onSubmit={submit}
       noValidate
       sx={{
-        mt: { xs: -1.5, md: -2.5 },
+        mt: -1.5,
         "& .MuiTextField-root": { minWidth: 0, maxWidth: "100%" },
         "& .MuiGrid-root > .MuiTextField-root": { width: "100%" },
         "& .MuiFormControlLabel-root": { maxWidth: "100%" },
         "& .MuiFormControlLabel-label": { overflowWrap: "anywhere" },
       }}
     >
+      {filenameDialog}
       {loading && <Alert severity="info">Auftrag wird geladen …</Alert>}
       {error && (
         <Alert severity="error" role="alert">
           {error}
         </Alert>
       )}
-      {orderNumber !== undefined && (
-        <OrderFamilyLinks
-          orderNumber={orderNumber}
-          dirty={dirty}
-          navigate={navigate}
-        />
-      )}
-      <SectionTabs
-        label="Auftragsschritte"
-        value={activeTab}
-        onChange={(next) => setActiveTab(Number(next))}
-        sticky
-        tabs={tabNames.map((label, index) => ({
-          label,
-          value: index,
-          id: `order-tab-${index}`,
-          ariaControls: `order-tabpanel-${index}`,
-        }))}
-      />
+      <Box
+        sx={STICKY_BELOW_HEADER}
+      >
+        <Stack spacing={2}>
+          {orderNumber !== undefined && (
+            <OrderFamilyLinks
+              orderNumber={orderNumber}
+              dirty={dirty}
+              navigate={navigate}
+            />
+          )}
+          <SectionTabs
+            label="Auftragsschritte"
+            value={activeTab}
+            onChange={(next) => setActiveTab(Number(next))}
+            tabs={tabNames.map((label, index) => ({
+              label,
+              value: index,
+              id: `order-tab-${index}`,
+              ariaControls: `order-tabpanel-${index}`,
+            }))}
+          />
+        </Stack>
+      </Box>
       <fieldset
         disabled={busy || loading}
         style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}

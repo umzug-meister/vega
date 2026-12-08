@@ -135,6 +135,15 @@ test("missing providers are skipped and a missing referenced build asset fails",
   assert.ok(result.checks.slice(2).every((check) => check.status === "skipped"));
 });
 
+test("smoke test reports an unavailable active version without suppressing other checks", async (context) => {
+  mockDatabase(context, async () => [{ ok: 1 }]);
+  const result = await runSetupSmokeTest(loadConfig(env), async () => {
+    throw new Error("ACTIVE_CUSTOMER_FORM_UNAVAILABLE");
+  }, AbortSignal.timeout(1000));
+  assert.equal(result.checks.find((check) => check.id === "database")?.status, "ok");
+  assert.equal(result.checks.find((check) => check.id === "customer-form")?.status, "error");
+});
+
 test("provider failures are isolated and never expose messages, tokens or raw responses", async (context) => {
   const directory = await buildFixture(context);
   mockDatabase(context, async () => { throw new Error("mysql://secret@private"); });
@@ -174,6 +183,121 @@ test("deadline bounds even an unresponsive database probe", async (context) => {
   assert.equal(result.checks.find((check) => check.id === "database")?.status, "error");
 });
 
+function mockUncertainMailDatabase(context: TestContext) {
+  const target = prisma.emailOutbox as unknown as Record<string, unknown>;
+  const originalFindMany = target.findMany;
+  const originalCount = target.count;
+  const originalUpdateMany = target.updateMany;
+  const originalFindUnique = target.findUnique;
+  const originalFindUniqueOrThrow = target.findUniqueOrThrow;
+  const originalCreate = target.create;
+  const originalTransaction = prisma.$transaction;
+  const events = prisma.emailEvent as unknown as Record<string, unknown>;
+  const originalCreateEvent = events.create;
+  context.after(() => {
+    Reflect.set(target, "findMany", originalFindMany);
+    Reflect.set(target, "count", originalCount);
+    Reflect.set(target, "updateMany", originalUpdateMany);
+    Reflect.set(target, "findUnique", originalFindUnique);
+    Reflect.set(target, "findUniqueOrThrow", originalFindUniqueOrThrow);
+    Reflect.set(target, "create", originalCreate);
+    Reflect.set(events, "create", originalCreateEvent);
+    Reflect.set(prisma, "$transaction", originalTransaction);
+  });
+  Reflect.set(target, "findMany", async ({ where }: { where?: { status?: unknown } }) => {
+    const all = [{
+      id: "outbox-1", kind: "OFFER", status: "UNKNOWN", attempts: 2,
+      lastErrorCode: "MAIL_TIMEOUT", lockedAt: null,
+      createdAt: new Date("2026-10-17T12:00:00Z"),
+      order: { orderNumber: 4711 },
+      recipients: ["hidden@example.test"], subject: "hidden", actorName: "Hidden Actor",
+    }, {
+      id: "outbox-rejected", kind: "OFFER", status: "REJECTED", attempts: 1,
+      lastErrorCode: "ERR_VALIDATION_FAILED", lockedAt: null,
+      createdAt: new Date("2026-10-17T12:05:00Z"),
+      order: { orderNumber: 4712 },
+      recipients: { to: ["rejected@example.test"], cc: ["cc@example.test"] },
+      subject: "Rejected subject", actorName: "Operator X",
+    }];
+    if (where?.status === "REJECTED") {
+      return all.filter((row) => row.status === "REJECTED");
+    }
+    if (typeof where?.status === "object" && where.status !== null && "in" in where.status) {
+      const allowed = (where.status as { in: string[] }).in;
+      return all.filter((row) => allowed.includes(row.status));
+    }
+    return all;
+  });
+  Reflect.set(target, "count", async ({ where }: { where?: { status?: string } }) => where?.status === "REJECTED" || where?.status === "UNKNOWN" ? 1 : 0);
+  Reflect.set(target, "updateMany", async () => ({ count: 1 }));
+  Reflect.set(target, "findUnique", async () => ({
+    id: "outbox-1", status: "UNKNOWN", attempts: 2, lockedAt: null,
+    orderId: null, optionOrderId: null, reminderEventId: null, kind: "OFFER",
+    actorName: null, recipients: ["hidden@example.test"], subject: "hidden",
+    contentHtml: "hidden-body",
+  }));
+  Reflect.set(target, "findUniqueOrThrow", async () => ({
+    id: "outbox-1", status: "UNKNOWN", attempts: 2, lockedAt: null,
+    orderId: null, optionOrderId: null, reminderEventId: null, kind: "OFFER",
+    actorName: null, recipients: ["hidden@example.test"], subject: "hidden",
+    contentHtml: "hidden-body",
+  }));
+  Reflect.set(target, "create", async ({ data }: { data: unknown }) => data);
+  Reflect.set(events, "create", async ({ data }: { data: unknown }) => data);
+  Reflect.set(prisma, "$transaction", async (run: (tx: typeof prisma) => Promise<unknown>) => run(prisma));
+}
+
+test("uncertain mail API is admin-only, origin-guarded and marks checked mails as sent", async (context) => {
+  const config = loadConfig(env);
+  const auth = createAuth(config);
+  let user: { role: string; blocked: boolean; mustChangePassword: boolean; twoFactorEnabled: boolean } | null = null;
+  context.mock.method(auth.api, "getSession", async () => user ? { user: { id: "mail-admin", name: "Operator", ...user }, session: {} } : null);
+  mockUncertainMailDatabase(context);
+  const app = createApp(config, { auth, logStream: { write() {} } });
+  const server = app.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  context.after(() => new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve())));
+  const address = server.address();
+  assert.ok(address && typeof address !== "string");
+  const base = `http://127.0.0.1:${address.port}/api/admin/maintenance/mail/uncertain`;
+  const valid = { role: "Admin", blocked: false, mustChangePassword: false, twoFactorEnabled: true };
+
+  assert.equal((await fetch(base)).status, 401);
+  user = valid;
+  const list = await fetch(base);
+  assert.equal(list.status, 200);
+  assert.equal(list.headers.get("cache-control"), "no-store");
+  const data = (await list.json()).data;
+  assert.equal(data.items[0].id, "outbox-1");
+  assert.equal(data.items[0].orderNumber, 4711);
+  assert.equal(data.items[1].status, "REJECTED");
+  assert.equal(data.items[1].orderNumber, 4712);
+  assert.equal(data.items[0].subject, null);
+  assert.equal(data.items[0].actorName, null);
+  assert.equal(data.items[0].recipients, null);
+  assert.equal(data.items[1].subject, "Rejected subject");
+  assert.equal(data.items[1].actorName, "Operator X");
+  assert.deepEqual(data.items[1].recipients, { to: ["rejected@example.test"], cc: ["cc@example.test"] });
+  assert.equal(data.unknownCount, 1);
+  assert.equal(data.rejectedCount, 1);
+  const serialized = JSON.stringify(data);
+  for (const hidden of ["hidden@example.test", "hidden-body", "\"hidden\""]) {
+    assert.equal(serialized.includes(hidden), false, hidden);
+  }
+
+  const confirm = (origin?: string) => fetch(`${base}/outbox-1/confirm-sent`, {
+    method: "POST",
+    headers: origin ? { Origin: origin } : {},
+  });
+  assert.equal((await confirm("https://untrusted.example.test")).status, 403);
+  assert.equal((await fetch(`${base}/outbox_1/confirm-sent`, { method: "POST" })).status, 400);
+  const confirmed = await confirm();
+  assert.equal(confirmed.status, 200);
+  const result = (await confirmed.json()).data;
+  assert.equal(result.status, "SENT");
+  assert.equal(typeof result.auditId, "string");
+});
+
 test("setup API rejects anonymous, advisor, blocked and incomplete admins before probes; valid admins get no-store info and origin/rate guards", async (context) => {
   const config = loadConfig(env);
   const auth = createAuth(config);
@@ -181,6 +305,10 @@ test("setup API rejects anonymous, advisor, blocked and incomplete admins before
   context.mock.method(auth.api, "getSession", async () => user ? { user: { id: "setup-admin", ...user }, session: {} } : null);
   let queries = 0;
   mockDatabase(context, async () => { queries++; return [{ ok: 1 }]; });
+  const settings = prisma.appSettings;
+  const findUniqueOrThrow = settings.findUniqueOrThrow;
+  Reflect.set(settings, "findUniqueOrThrow", async () => ({ activeCustomerFormVersion: "v1" }));
+  context.after(() => { Reflect.set(settings, "findUniqueOrThrow", findUniqueOrThrow); });
   const app = createApp(config, { auth, logStream: { write() {} } });
   const server = app.listen(0, "127.0.0.1");
   await once(server, "listening");

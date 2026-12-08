@@ -4,6 +4,11 @@ import { isClientAbort, ProviderUnreachableError, providerFetch } from "./provid
 
 export const PUBLIC_REGION_CODES = ["de", "at"] as const;
 export const STAFF_REGION_CODES = ["de", "at", "ch"] as const;
+export const ADDRESS_PLACE_TYPES = ["street_address", "premise", "route"] as const;
+
+export function isPlaceScope(value: unknown): value is "address" | undefined {
+  return value === undefined || value === "address";
+}
 
 export interface PlaceSuggestion {
   id: string;
@@ -97,6 +102,7 @@ export async function autocompletePlaces(
   sessionToken: string,
   regionCodes: readonly string[],
   clientSignal: AbortSignal,
+  includedPrimaryTypes?: readonly string[],
 ): Promise<PlaceSuggestion[]> {
   const response = await providerFetch("https://places.googleapis.com/v1/places:autocomplete", {
     method: "POST",
@@ -105,7 +111,13 @@ export async function autocompletePlaces(
       "X-Goog-Api-Key": apiKey,
       "X-Goog-FieldMask": "suggestions.placePrediction.placeId,suggestions.placePrediction.text.text",
     },
-    body: JSON.stringify({ input, sessionToken, includedRegionCodes: [...regionCodes], languageCode: "de" }),
+    body: JSON.stringify({
+      input,
+      sessionToken,
+      includedRegionCodes: [...regionCodes],
+      ...(includedPrimaryTypes ? { includedPrimaryTypes: [...includedPrimaryTypes] } : {}),
+      languageCode: "de",
+    }),
   }, clientSignal);
   return projectSuggestions(await readProviderJson(response));
 }
@@ -129,12 +141,12 @@ export function requirePlacesKey(config: AppConfig, res: Response, message: stri
 export function handlePlacesError(error: unknown, req: Request, res: Response, next: NextFunction, messages: PlacesMessages): void {
   if (isClientAbort(error)) return;
   if (error instanceof ProviderUnreachableError) {
-    req.log.warn({ code: "PLACES_NETWORK_FAILED" }, "places provider unreachable");
+    req.log.warn({ event: "http-places-network-failed", code: "PLACES_NETWORK_FAILED" }, "places provider unreachable");
     res.status(502).json({ error: { code: "PLACES_NETWORK_FAILED", message: messages.unreachable } });
     return;
   }
   if (error instanceof PlacesProviderError) {
-    req.log.warn({ code: "PLACES_PROVIDER_FAILED", status: error.status }, "places provider request failed");
+    req.log.warn({ event: "http-places-provider-failed", code: "PLACES_PROVIDER_FAILED", status: error.status }, "places provider request failed");
     res.status(502).json({ error: { code: "PLACES_PROVIDER_FAILED", message: messages.failed } });
     return;
   }

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import cors from "cors";
 import express, { type ErrorRequestHandler } from "express";
@@ -9,6 +9,7 @@ import { pinoHttp, type Options as HttpLogOptions } from "pino-http";
 import { APIError } from "better-auth/api";
 import { fromNodeHeaders, toNodeHandler } from "better-auth/node";
 import { isValidEmailAddress } from "@vega/domain";
+import { createLogger } from "@vega/logging";
 import {
   createAuth,
   forwardTrustedClientIpToBetterAuth,
@@ -20,6 +21,7 @@ import {
   createProfileEmailRateLimit,
 } from "./http-rate-limit.js";
 import type { AppConfig } from "./config.js";
+import { isSafeDiagnosticCode } from "./error-diagnostics.js";
 import { prisma } from "./prisma.js";
 import {
   meetsPasswordPolicy,
@@ -37,6 +39,7 @@ import { createCustomerFormRouter } from "./customer-form-routes.js";
 import { createSettingsRouter } from "./settings/settings-routes.js";
 import { createConfiguredInboxRouter } from "./inbox/inbox-routes.js";
 import { createMaintenanceRouter } from "./maintenance/maintenance-routes.js";
+import { activeCustomerFormVersion, customerFormEntry } from "./maintenance/customer-form-versions.js";
 import { createRouteRouter } from "./maps/route-routes.js";
 import { createAdminPlacesRouter } from "./maps/admin-places-routes.js";
 import { createStaffRouter } from "./staff/staff-routes.js";
@@ -47,21 +50,23 @@ import {
 } from "./staff/signature-name.js";
 
 const adminBuild = fileURLToPath(new URL("../../admin/dist", import.meta.url));
-const customerFormBuild = fileURLToPath(
-  new URL("../../customer-form/dist", import.meta.url),
-);
+const defaultCustomerFormVersions = fileURLToPath(new URL("../../customer-form", import.meta.url));
 
 export function createApp(
   config: AppConfig,
   dependencies: {
     auth?: ReturnType<typeof createAuth>;
     logStream?: HttpLogOptions["stream"];
+    customerFormVersions?: string;
   } = {},
 ) {
   const app = express();
+  const customerFormVersions = dependencies.customerFormVersions ?? defaultCustomerFormVersions;
   // Operator-approved single-hop assumption; limitations: docs/operations.md.
   app.set("trust proxy", 1);
   const auth = dependencies.auth ?? createAuth(config);
+  const httpLog = createLogger("http", dependencies.logStream ? { stream: dependencies.logStream } : undefined);
+  const loggedErrorResponses = new WeakSet();
   app.disable("x-powered-by");
 
   app.use((req, res, next) => {
@@ -73,7 +78,13 @@ export function createApp(
   app.use(
     pinoHttp(
       {
+        logger: httpLog,
         level: "warn",
+        customLogLevel: (_req, res, error) =>
+          loggedErrorResponses.has(res) ? "silent"
+            : error || res.statusCode >= 500 ? "error" : "info",
+        customSuccessObject: (_req, _res, fields) => ({ ...fields, event: "http-request-completed" }),
+        customErrorObject: (_req, _res, _error, fields) => ({ ...fields, event: "http-request-failed" }),
         customProps: (_req, res) => ({ requestId: res.locals.requestId }),
         genReqId: (_req, res) => String(res.locals.requestId),
         serializers: {
@@ -88,7 +99,6 @@ export function createApp(
           err: (error) => errorDiagnostics(error),
         },
       },
-      dependencies.logStream,
     ),
   );
   app.use(
@@ -282,7 +292,7 @@ export function createApp(
   app.use(
     "/api/admin/maintenance",
     requireAdmin(auth),
-    createMaintenanceRouter(config, customerFormBuild),
+    createMaintenanceRouter(config, customerFormVersions),
   );
   app.use(
     "/api/admin/settings",
@@ -330,7 +340,7 @@ export function createApp(
       return res.json({ data: await uploads.list(order.id) });
     } catch (error) {
       if (error instanceof UploadError) {
-        req.log.warn({ code: error.code }, "image storage read failed");
+        req.log.warn({ event: "http-image-read-failed", code: error.code }, "image storage read failed");
         return res
           .status(error.status)
           .json({ error: { code: error.code, message: error.message } });
@@ -503,23 +513,10 @@ export function createApp(
     async (_req, res, next) => {
       try {
         res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
-        const manifestPath = `${customerFormBuild}/.vite/manifest.json`;
-        if (!existsSync(manifestPath))
-          return res
-            .status(503)
-            .type("text/javascript")
-            .send(
-              'throw new Error("Vega customer form build is unavailable");',
-            );
-        const manifest = JSON.parse(
-          await readFile(manifestPath, "utf8"),
-        ) as Record<
-          string,
-          { isEntry?: boolean; file: string; css?: string[] }
-        >;
-        const entry = Object.values(manifest).find((item) => item.isEntry);
-        if (!entry) throw new Error("CUSTOMER_FORM_ENTRY_MISSING");
-        const base = new URL("/customer-form/", config.appBaseUrl);
+        res.setHeader("Cache-Control", "no-store");
+        const version = await activeCustomerFormVersion();
+        const entry = await customerFormEntry(customerFormVersions, version);
+        const base = new URL(`/customer-form/${version}/`, config.appBaseUrl);
         const asset = new URL(entry.file, base).href;
         const css = (entry.css ?? []).map((file) => new URL(file, base).href);
         res.type("text/javascript").send(`(() => {
@@ -542,17 +539,28 @@ import(${JSON.stringify(asset)}).catch(() => { root.textContent = "Das Umzugsfor
     },
   );
   app.use(
-    "/customer-form",
+    "/customer-form/:version",
     assetRateLimit,
-    (_req, res, next) => {
+    (req, res, next) => {
       res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
-      next();
+      const version = req.params.version;
+      if (typeof version !== "string" || !/^v[1-9]\d*$/u.test(version)) return next();
+      return express.static(join(customerFormVersions, version, "dist"), {
+        setHeaders(response, path) {
+          if (path.endsWith("index.html")) response.setHeader("Cache-Control", "no-store");
+        },
+      })(req, res, next);
     },
-    express.static(customerFormBuild, { index: false, fallthrough: true }),
   );
-  app.get(/^\/customer-form\/?$/, assetRateLimit, (_req, res, next) => {
-    if (!existsSync(`${customerFormBuild}/index.html`)) return next();
-    return res.sendFile(`${customerFormBuild}/index.html`);
+  app.get(/^\/customer-form\/?$/, assetRateLimit, async (_req, res, next) => {
+    try {
+      res.setHeader("Cache-Control", "no-store");
+      const version = await activeCustomerFormVersion();
+      await customerFormEntry(customerFormVersions, version);
+      res.sendFile(join(customerFormVersions, version, "dist", "index.html"));
+    } catch (error) {
+      next(error);
+    }
   });
 
   app.use(
@@ -634,15 +642,16 @@ import(${JSON.stringify(asset)}).catch(() => { root.textContent = "Das Umzugsfor
     const diagnostics =
       failure.status >= 500 ? errorDiagnostics(error) : undefined;
     const metadata = {
+      event: failure.status < 500 ? "http-request-rejected" : "http-request-failed",
       code: failure.code,
       statusCode: failure.status,
-      requestId,
       ...diagnostics,
       ...safeFailureContext(res.locals.failureContext),
     };
     const message = failureLogMessage(failure, diagnostics);
     if (failure.status < 500) req.log.warn(metadata, message);
     else req.log.error(metadata, message);
+    loggedErrorResponses.add(res);
     res.status(failure.status).json({
       error: { code: failure.code, message: failure.message, requestId },
     });
@@ -855,18 +864,9 @@ function failureLogMessage(
     : `request failed: ${failure.code}`;
 }
 
-function isSafeDiagnosticCode(code: string): boolean {
-  return (
-    /^P\d{4}$/u.test(code) ||
-    /^ER_[A-Z0-9_]{1,60}$/u.test(code) ||
-    /^ERR_[A-Z0-9_]{1,60}$/u.test(code) ||
-    /^E[A-Z0-9_]{3,60}$/u.test(code)
-  );
-}
-
 function safeRequestPath(url: string): string {
   const path = url.split(/[?#]/u, 1)[0] ?? "";
-  return path.replace(/^(\/api\/auth\/reset-password\/)[^/]+/u, "$1[redacted]");
+  return path.replace(/^(\/api\/auth\/reset-password\/)[^/]+/iu, "$1[redacted]");
 }
 
 function requestFailure(error: unknown): {

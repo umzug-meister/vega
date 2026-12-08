@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { Alert, Grid, IconButton, Typography } from "@mui/material";
 import { ThemeProvider } from "@mui/material/styles";
 import { adminTheme } from "../src/theme.js";
-import { theme as customerTheme } from "../../customer-form/src/theme.js";
+import { theme as customerTheme } from "../../customer-form/v1/src/theme.js";
 
 test("checkboxes use their default left alignment in both applications", () => {
   assert.equal(

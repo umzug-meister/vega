@@ -3,11 +3,11 @@
   "extends": ["config:recommended"],
   "minimumReleaseAge": "3 days",
   "rebaseWhen": "behind-base-branch",
-  "schedule": ["* 1-4 * * 6"],
+  "schedule": ["* 22-23 * * 5", "* 0-5 * * 6"],
   "timezone": "Europe/Berlin",
   "updateNotScheduled": true,
   "platformAutomerge": false,
-  "enabled": false,
+  "enabled": true,
   "packageRules": [
     {
       "matchDatasources": ["docker"],
@@ -16,6 +16,7 @@
     },
     {
       "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "all minor and patch updates",
       "automerge": true
     }
   ]

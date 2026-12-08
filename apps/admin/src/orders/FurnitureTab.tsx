@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import {
   AddOutlined,
   CalculateOutlined,
@@ -8,6 +8,7 @@ import {
   Autocomplete,
   Box,
   Button,
+  Checkbox,
   FormControlLabel,
   Grid,
   IconButton,
@@ -21,11 +22,13 @@ import {
 } from "@mui/material";
 import { AdminAlert as Alert } from "../components/AdminNotifications.js";
 import { AdminCard } from "../components/AdminCard.js";
+import { NonNegativeNumberField } from "../components/NonNegativeNumberField.js";
 import type {
   CatalogFurnitureDto,
   CustomerFormConfig,
   OrderFurnitureInput,
 } from "@vega/domain";
+import { ORDER_DISPOSAL_DETAILS_MAX_LENGTH } from "@vega/domain";
 import { apiRequest } from "../api/api-request.js";
 import type { OrderFormValue } from "./order-form-types.js";
 import { OrderImages } from "./OrderImages.js";
@@ -37,50 +40,6 @@ interface FurnitureTabProps {
     furniture: OrderFormValue["details"]["furniture"],
   ) => void;
   orderNumber?: number;
-}
-
-function NonNegativeNumberField({
-  label,
-  value,
-  step,
-  endAdornment,
-  onChange,
-}: {
-  label: string;
-  value: number;
-  step: number | "any";
-  endAdornment?: ReactNode;
-  onChange: (value: number) => void;
-}) {
-  const [inputValue, setInputValue] = useState(() =>
-    value === 0 ? "" : String(value),
-  );
-  const lastValue = useRef(value);
-
-  useEffect(() => {
-    if (value === lastValue.current) return;
-    lastValue.current = value;
-    setInputValue(value === 0 ? "" : String(value));
-  }, [value]);
-
-  return (
-    <TextField
-      type="number"
-      label={label}
-      value={inputValue}
-      onChange={(event) => {
-        const rawValue = event.target.value;
-        const nextValue = rawValue === "" ? 0 : Number(rawValue);
-        lastValue.current = nextValue;
-        setInputValue(rawValue);
-        onChange(nextValue);
-      }}
-      slotProps={{
-        htmlInput: { min: 0, step },
-        input: endAdornment ? { endAdornment } : {},
-      }}
-    />
-  );
 }
 
 export function calculateFurnitureVolume(
@@ -107,7 +66,8 @@ export function FurnitureTab({
   onFurnitureChange,
   orderNumber,
 }: FurnitureTabProps) {
-  const [listTab, setListTab] = useState(0);
+  const [listTab, setListTab] = useState(value.details.quick ? 1 : 0);
+  const [quickListConfirmed, setQuickListConfirmed] = useState(false);
   const [catalogFurniture, setCatalogFurniture] = useState<
     CatalogFurnitureDto[]
   >([]);
@@ -159,12 +119,24 @@ export function FurnitureTab({
   }, []);
 
   function updateFurniture(patch: Partial<typeof furniture>) {
-    onFurnitureChange({ ...furniture, ...patch });
+    const listChanged = "items" in patch || "boxes" in patch || "wardrobeBoxes" in patch;
+    if (listChanged) setQuickListConfirmed(false);
+    onFurnitureChange({
+      ...furniture,
+      ...patch,
+      ...(value.details.quick && listChanged ? { volumeComplete: false } : {}),
+    });
   }
 
   function recalculateVolume() {
     if (!volumeConfig) return;
-    updateFurniture(calculateFurnitureVolume(furniture, volumeConfig));
+    const calculated = calculateFurnitureVolume(furniture, volumeConfig);
+    const quickListComplete =
+      !value.details.quick ||
+      (quickListConfirmed &&
+        (furniture.items.length > 0 || furniture.boxes > 0 || furniture.wardrobeBoxes > 0) &&
+        furniture.items.every((item) => item.name.trim() && item.quantity > 0 && (item.volume ?? 0) > 0));
+    onFurnitureChange({ ...furniture, ...calculated, volumeComplete: calculated.volumeComplete && quickListComplete });
   }
 
   function addItem() {
@@ -191,6 +163,18 @@ export function FurnitureTab({
   return (
     <Stack spacing={2}>
       {orderNumber !== undefined && <OrderImages orderNumber={orderNumber} />}
+      {value.details.quick && (
+        <AdminCard variant="outlined">
+          <Stack spacing={1}>
+            <Typography component="h2" variant="h6">Angaben aus der schnellen Anfrage</Typography>
+            <Box component="ul" sx={{ m: 0, pl: 2.5 }}>
+              <Typography component="li">Umzugsmenge: {value.details.quick.furnitureAmount}</Typography>
+              <Typography component="li">Geschätzte Kartonanzahl: {value.details.quick.boxRange}</Typography>
+              {furniture.ownItems && <Typography component="li" sx={{ whiteSpace: "pre-wrap" }}>Möbelliste: {furniture.ownItems}</Typography>}
+            </Box>
+          </Stack>
+        </AdminCard>
+      )}
       <Grid container spacing={2} sx={{ alignItems: "stretch" }}>
         <Grid
           size={{ xs: 12, sm: 6, lg: 4 }}
@@ -217,6 +201,38 @@ export function FurnitureTab({
                 }
                 label="Einpacken erwünscht?"
               />
+              <FormControlLabel
+                control={
+                  <Switch
+                    checked={value.from.disposalRequested ?? false}
+                    onChange={(event) =>
+                      update({
+                        from: {
+                          ...value.from,
+                          disposalRequested: event.target.checked,
+                          ...(event.target.checked ? {} : { disposalDetails: "" }),
+                        },
+                      })
+                    }
+                  />
+                }
+                label="Entsorgung erwünscht?"
+              />
+              {value.from.disposalRequested && (
+                <TextField
+                  label="Was soll entsorgt werden?"
+                  multiline
+                  minRows={3}
+                  fullWidth
+                  value={value.from.disposalDetails ?? ""}
+                  slotProps={{ htmlInput: { maxLength: ORDER_DISPOSAL_DETAILS_MAX_LENGTH } }}
+                  onChange={(event) =>
+                    update({
+                      from: { ...value.from, disposalDetails: event.target.value },
+                    })
+                  }
+                />
+              )}
               <FormControlLabel
                 control={
                   <Switch
@@ -298,6 +314,21 @@ export function FurnitureTab({
                 }
                 label="Aufbau erwünscht?"
               />
+              {value.details.quick?.assemblyDetails && (
+                <Box>
+                  <Typography>Montage:</Typography>
+                  <Box component="ul" sx={{ m: 0, pl: 2.5 }}>
+                    {value.details.quick.assemblyDetails
+                      .split("\n")
+                      .filter((line) => line.trim())
+                      .map((line, index) => (
+                        <Typography component="li" key={`${index}-${line}`}>
+                          {line}
+                        </Typography>
+                      ))}
+                  </Box>
+                </Box>
+              )}
             </Stack>
           </AdminCard>
         </Grid>
@@ -426,6 +457,15 @@ export function FurnitureTab({
               {volumeConfigError && (
                 <Alert severity="error">{volumeConfigError}</Alert>
               )}
+              {value.details.quick && (
+                <FormControlLabel
+                  control={<Checkbox checked={quickListConfirmed} onChange={(event) => {
+                    setQuickListConfirmed(event.target.checked);
+                    if (!event.target.checked) onFurnitureChange({ ...furniture, volumeComplete: false });
+                  }} />}
+                  label="Möbel- und Kartonliste ist vollständig"
+                />
+              )}
               <Grid container spacing={1} sx={{ alignItems: "center" }}>
                 <Grid size={{ xs: 12, sm: 7, md: 7 }}>
                   <NonNegativeNumberField
@@ -530,14 +570,12 @@ export function FurnitureTab({
                         />
                       </Grid>
                       <Grid size={{ xs: 5, sm: 2 }}>
-                        <TextField
-                          type="number"
+                        <NonNegativeNumberField
                           label="m³"
                           value={item.volume ?? 0}
-                          onChange={(event) =>
-                            updateItem(index, {
-                              volume: Number(event.target.value),
-                            })
+                          step="any"
+                          onChange={(volume) =>
+                            updateItem(index, { volume })
                           }
                         />
                       </Grid>

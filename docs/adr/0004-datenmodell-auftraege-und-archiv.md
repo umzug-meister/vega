@@ -11,7 +11,7 @@ Angebotskopien bleiben eigenständige Orders mit neuer Auftragsnummer und Bezug 
 
 `edited` ist ein Bearbeitungsflag, keine Lesebestätigung: Eingang false, Kopie true, tatsächliche Änderung/erfolgreiche In-App-Mail true; Lesen allein ändert es nicht. Aktion, Benutzername und Zeitstempel werden protokolliert, aber keine Feld-Diffs. Events werden mit dem Order entfernt.
 
-Archivieren erfolgt explizit. Restore stoppt die 60-Tage-Frist; erneutes Archivieren startet sie neu. Täglicher Hostinger-Cron entfernt nur den jeweiligen abgelaufenen Datensatz.
+Archivieren erfolgt explizit. Restore stoppt die 60-Tage-Frist; erneutes Archivieren startet sie neu. Der App-interne Scheduler entfernt nur den jeweiligen abgelaufenen Datensatz.
 
 ## Folgen
 
@@ -36,8 +36,9 @@ Archivieren erfolgt explizit. Restore stoppt die 60-Tage-Frist; erneutes Archivi
 - Das Journal hält Anlage, Anpassung, Kopie, Archivierung, Wiederherstellung und
   Rechnungs-PDF-Export fest. Öffentliche Anfragen verwenden als Akteur `-`;
   Feld-Diffs werden nicht gespeichert.
-- Der tägliche 60-Tage-Purge läuft über den zentralen Einstieg `scripts/cron.js`;
-  die tatsächliche Ausführung im Hostinger-Tarif bleibt ein Release-Proof.
+- Der 60-Tage-Purge läuft über den App-internen Scheduler; `scripts/cron.js`
+  bleibt als manueller Einstieg. Die tatsächliche Scheduler-Ausführung im
+  Hostinger-App-Prozess bleibt ein Release-Proof.
 - Adress- und Positionskerne liegen in `OrderAddress`/`OrderPosition`;
   Anlage, Änderung, Kopie und Read verwenden diese Beziehungen transaktional.
   Bestehende Vega-Snapshots werden additiv übernommen; keine Legacy-Daten.

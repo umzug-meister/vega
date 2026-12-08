@@ -4,9 +4,9 @@ import test, { type TestContext } from "node:test";
 import express from "express";
 import { prisma } from "../src/prisma.js";
 import { MailDeliveryError } from "../src/mail/hostinger-mail-client.js";
-import { deliverDueOutboxMail, deliverOutboxMail, MAIL_SENDING_STALE_MS, queueMail } from "../src/mail/mail-outbox-service.js";
+import { deliverDueOutboxMail, deliverOutboxMail, MAIL_SENDING_STALE_MS, purgeTerminalOutboxMail, queueMail } from "../src/mail/mail-outbox-service.js";
 import { MailService } from "../src/mail/mail-service.js";
-import { reconcileOutboxMail } from "../src/mail/mail-reconciliation.js";
+import { confirmUncertainMailSent, listUncertainMail, reconcileOutboxMail } from "../src/mail/mail-reconciliation.js";
 import { checkStaffEmailStatus, respondWithSendResult, sendStaffEmail } from "../src/mail/staff-email-service.js";
 import { createAdminOrderRouter } from "../src/orders/admin-order-routes.js";
 import { createInvoiceRouter } from "../src/invoices/invoice-routes.js";
@@ -43,7 +43,7 @@ function fixture(context: TestContext) {
   }
   const defaults = {
     status: "PENDING", attempts: 0, lockedAt: null, sentAt: null, lastErrorCode: null,
-    nextAttemptAt: new Date(), createdAt: new Date(), orderId: "order", optionOrderId: null, reminderEventId: null,
+    nextAttemptAt: new Date(), createdAt: new Date(), updatedAt: new Date(), orderId: "order", optionOrderId: null, reminderEventId: null,
     kind: "OFFER", recipients: ["customer@example.test"], subject: "Test", contentHtml: "<p>Test</p>",
     signatureName: null, actorName: "Staff", attachments: [{ filename: "test.pdf", content: "cGRm" }],
   };
@@ -73,7 +73,18 @@ function fixture(context: TestContext) {
     }
     return { count };
   });
+  mock(prisma.emailOutbox, "deleteMany", async ({ where }: Row) => {
+    const remove = rows.filter((item) => matches(item, where));
+    rows = rows.filter((item) => !matches(item, where));
+    return { count: remove.length };
+  });
   mock(prisma.emailEvent, "create", async ({ data }: Row) => { events.push(data); return data; });
+  mock(prisma.emailEvent, "findMany", async ({ where, take }: Row) => events.filter((row) => matches(row, where)).slice(0, take).map((row) => ({ ...row })));
+  mock(prisma.emailEvent, "deleteMany", async ({ where }: Row) => {
+    const remove = events.filter((row) => matches(row, where));
+    events = events.filter((row) => !matches(row, where));
+    return { count: remove.length };
+  });
   mock(prisma.orderActivityEvent, "create", async ({ data }: Row) => { activities.push(data); return data; });
   mock(prisma.order, "updateMany", async (args: Row) => { effects.push({ model: "order", ...args }); return { count: 1 }; });
   mock(prisma.reminderEvent, "updateMany", async (args: Row) => { effects.push({ model: "reminder", ...args }); return { count: 1 }; });
@@ -208,6 +219,7 @@ test("permanent rejections stop, known-not-sent transient errors back off and la
   const rejected = f.add();
   await assert.rejects(deliverOutboxMail(rejected.id, new MailService({ send: async () => { throw new MailDeliveryError("ERR_VALIDATION_FAILED", false, 422); } })));
   assert.equal(f.rows()[0]!.status, "REJECTED");
+  assert.equal(f.rows()[0]!.contentHtml, "");
   const retry = f.add();
   const before = Date.now();
   await assert.rejects(deliverOutboxMail(retry.id, new MailService({ send: async () => { throw new MailDeliveryError("MAIL_NETWORK_ERROR", true); } })));
@@ -215,8 +227,40 @@ test("permanent rejections stop, known-not-sent transient errors back off and la
   assert.ok(f.rows()[1]!.nextAttemptAt.getTime() >= before + 60_000);
   assert.ok(f.rows()[1]!.nextAttemptAt.getTime() < before + 65_000);
   f.rows()[1]!.nextAttemptAt = new Date(0);
-  assert.deepEqual(await deliverDueOutboxMail(success()), { sent: 1, failed: 0, unknown: 0 });
+  const progress: Array<{ processed: number; total: number; sent: number; failed: number }> = [];
+  assert.deepEqual(
+    await deliverDueOutboxMail(success(), 25, (entry) => progress.push(entry)),
+    { sent: 1, failed: 0, unknown: 0 },
+  );
+  assert.deepEqual(progress, [{ processed: 1, total: 1, sent: 1, failed: 0 }]);
   assert.equal(f.rows()[0]!.status, "REJECTED");
+});
+
+test("terminal outbox retention deletes sent, abandoned and old rejected rows only", async (context) => {
+  const f = fixture(context);
+  const now = new Date("2026-12-05T12:00:00Z");
+  const hoursAgo = (hours: number) => new Date(now.getTime() - hours * 60 * 60 * 1000);
+  const daysAgo = (days: number) => new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
+
+  f.add({ id: "sent-old", status: "SENT", sentAt: hoursAgo(25), updatedAt: hoursAgo(25) });
+  f.add({ id: "sent-new", status: "SENT", sentAt: hoursAgo(23), updatedAt: hoursAgo(23) });
+  f.add({ id: "not-queued-old", status: "NOT_QUEUED", updatedAt: hoursAgo(25) });
+  f.add({ id: "resolved-old", status: "RESOLVED", updatedAt: hoursAgo(25) });
+  f.add({ id: "rejected-29d", status: "REJECTED", updatedAt: daysAgo(29) });
+  f.add({ id: "rejected-31d", status: "REJECTED", updatedAt: daysAgo(31) });
+  f.add({ id: "failed-old", status: "FAILED", updatedAt: daysAgo(60) });
+  f.add({ id: "unknown-old", status: "UNKNOWN", updatedAt: daysAgo(60) });
+  f.add({ id: "pending-old", status: "PENDING", updatedAt: daysAgo(60) });
+  f.add({ id: "sending-old", status: "SENDING", updatedAt: daysAgo(60) });
+  await prisma.emailEvent.create({ data: { id: "event-orphan", outboxId: null, orderId: null, kind: "OFFER", sentAt: daysAgo(2) } });
+  await prisma.emailEvent.create({ data: { id: "event-history", outboxId: null, orderId: "order", kind: "OFFER", sentAt: daysAgo(2) } });
+
+  assert.equal(await purgeTerminalOutboxMail(now, 1), 5);
+  assert.deepEqual(
+    f.rows().map((row) => row.id).sort(),
+    ["failed-old", "pending-old", "rejected-29d", "sending-old", "sent-new", "unknown-old"],
+  );
+  assert.deepEqual(f.events().map((event) => event.id), ["event-history"]);
 });
 
 test("staff response repeats stable UNKNOWN/SENDING/permanent outcome without rebuilding a mail", async (context) => {
@@ -247,6 +291,38 @@ test("queue retries of the same key reuse one persisted message", async (context
   assert.equal(f.rows()[0]!.subject, "Original");
 });
 
+test("uncertain mail listing refreshes stale claims and projects only safe metadata", async (context) => {
+  const f = fixture(context);
+  f.add({ status: "UNKNOWN", attempts: 2, lastErrorCode: "MAIL_TIMEOUT", order: { orderNumber: 4711 } });
+  f.add({ status: "UNKNOWN", lastErrorCode: null });
+  f.add({ status: "SENDING", lockedAt: new Date() });
+  f.add({ status: "SENDING", lockedAt: new Date(Date.now() - MAIL_SENDING_STALE_MS - 1) });
+  f.add({ status: "REJECTED", lastErrorCode: "ERR_VALIDATION_FAILED", order: { orderNumber: 4712 }, subject: "Rejected subject", recipients: { to: ["rejected@example.test"], cc: [] }, actorName: "Operator" });
+  const result = await listUncertainMail();
+  assert.equal(result.unknownCount, 3);
+  assert.equal(result.sendingCount, 1);
+  assert.equal(result.rejectedCount, 1);
+  assert.deepEqual(result.items.map((item) => item.status), ["UNKNOWN", "UNKNOWN", "SENDING", "UNKNOWN", "REJECTED"]);
+  assert.equal(result.items[0]!.orderNumber, 4711);
+  assert.equal(result.items[0]!.attempts, 2);
+  assert.equal(result.items[0]!.lastErrorCode, "MAIL_TIMEOUT");
+  assert.equal(result.items[3]!.lastErrorCode, "MAIL_STALE_SENDING");
+  assert.equal(result.items[4]!.orderNumber, 4712);
+  assert.equal(result.items[4]!.lastErrorCode, "ERR_VALIDATION_FAILED");
+  assert.equal(result.items[4]!.subject, "Rejected subject");
+  assert.deepEqual(result.items[4]!.recipients, { to: ["rejected@example.test"], cc: [] });
+  assert.equal(result.items[4]!.actorName, "Operator");
+  for (const item of result.items.slice(0, 4)) {
+    assert.equal(item.recipients, null);
+    assert.equal(item.subject, null);
+    assert.equal(item.actorName, null);
+  }
+  const serialized = JSON.stringify(result);
+  for (const content of ["customer@example.test", "<p>Test</p>", "Test"]) {
+    assert.equal(serialized.includes(content), false, content);
+  }
+});
+
 test("operator reconciliation requires UNKNOWN and explicit evidence, journals confirmation atomically", async (context) => {
   const f = fixture(context);
   const row = f.add({ status: "UNKNOWN", reminderEventId: "reminder" });
@@ -266,6 +342,25 @@ test("operator reconciliation requires UNKNOWN and explicit evidence, journals c
     outboxId: row.id, actorName: "Operator", evidenceRef: "INC-42", workersStopped: true,
     resolution: { status: "NOT_SENT", providerConfirmedNotSent: true },
   }), /REQUIRES_UNKNOWN/u);
+});
+
+test("one-click confirmation records SENT with an audit row and never resends", async (context) => {
+  const f = fixture(context);
+  const row = f.add({ status: "UNKNOWN", attempts: 2 });
+  const result = await confirmUncertainMailSent({ outboxId: row.id, actorName: "Operator" });
+  assert.equal(result.status, "SENT");
+  assert.equal(f.rows()[0]!.status, "SENT");
+  assert.equal(f.rows()[0]!.lastErrorCode, "MAIL_MANUAL_CONFIRMED_SENT");
+  assert.equal(f.events().length, 1);
+  const audit = f.rows().find((entry) => entry.id === result.auditId)!;
+  assert.equal(audit.status, "RESOLVED");
+  assert.equal(audit.actorName, "Operator");
+  assert.equal(JSON.parse(audit.contentHtml).manual, true);
+  assert.equal(JSON.parse(audit.contentHtml).resolution, "SENT");
+  await assert.rejects(
+    confirmUncertainMailSent({ outboxId: row.id, actorName: "Operator" }),
+    /REQUIRES_UNKNOWN/u,
+  );
 });
 
 test("only explicit provider-confirmed non-submission releases UNKNOWN for retry, never a missing sent-copy", async (context) => {
