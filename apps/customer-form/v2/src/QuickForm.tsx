@@ -48,10 +48,10 @@ const volumeOptions = [
 ];
 const choiceGroupSx = {
   width: "100%", display: "grid",
-  gridTemplateColumns: { xs: "1fr", sm: "repeat(2, minmax(0, 1fr))" },
+  gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "repeat(2, minmax(0, 1fr))" },
   "& .MuiToggleButtonGroup-grouped": { m: 0.5, border: 0, borderRadius: "5px !important" },
 } as const;
-const choiceButtonSx = { textTransform: "none", textAlign: "left", justifyContent: "flex-start", gap: 2 } as const;
+const choiceButtonSx = { textTransform: "none", textAlign: "left", justifyContent: "flex-start", gap: 2, minWidth: 0, whiteSpace: "normal" } as const;
 const heavyPresetNames = ["Klavier", "Tresor"] as const;
 const heavyPresetHints: Record<(typeof heavyPresetNames)[number], string> = { Klavier: "kein E-Klavier", Tresor: "ab 80 kg" };
 type HeavyPresets = Record<(typeof heavyPresetNames)[number], boolean>;
@@ -299,7 +299,7 @@ export function QuickForm({ draft, setDraft, onBack }: Pick<StepProps, "draft" |
     }
   };
   return (
-    <Box ref={rootRef} sx={{ p: 2, m: "auto", maxWidth: 900 }}>
+    <Box ref={rootRef} sx={{ py: 2, m: "auto", maxWidth: 900 }}>
       {orderNumber !== null && config ? (
         <QuickConfirmation orderNumber={orderNumber} config={config} />
       ) : (
