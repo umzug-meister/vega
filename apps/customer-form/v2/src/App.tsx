@@ -104,7 +104,7 @@ export function App() {
         className="vega-customer-form"
         sx={{ fontFamily: theme.typography.fontFamily, fontSizeAdjust: "from-font" }}
       >
-        <Box sx={{ maxWidth: 900, mx: "auto", px: 2, py: { xs: 4, sm: 7 } }}>
+        <Box sx={{ maxWidth: 900, mx: "auto", py: { xs: 4, sm: 7 } }}>
           <Box sx={{ textAlign: "center", mb: 5 }}>
             <Typography component="h1" variant="h4" ref={selectionHeading} tabIndex={-1} sx={{ mb: 1.5, color: "#034732" }}>
               Wie möchten Sie Ihren Umzug planen?
@@ -113,7 +113,7 @@ export function App() {
               Wählen Sie die passende Option für Ihren Umzug.
             </Typography>
           </Box>
-          <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "repeat(2, minmax(0, 1fr))" }, gap: 2 }}>
+          <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "repeat(2, minmax(0, 1fr))" }, gap: 2 }}>
             {[
               {
                 id: "quick" as const,
@@ -147,8 +147,14 @@ export function App() {
                   flexDirection: "column",
                   alignItems: "flex-start",
                   textAlign: "left",
+                  whiteSpace: "normal",
+                  overflowWrap: "anywhere",
+                  boxSizing: "border-box",
+                  width: "100%",
+                  minWidth: 0,
+                  m: 0,
                   gap: 2,
-                  p: 3,
+                  p: { xs: 2, sm: 3 },
                   minHeight: 230,
                   border: "1px solid",
                   borderColor: color.main,
@@ -394,7 +400,7 @@ function DetailedForm({ draft, setDraft, onBack }: {
         className="vega-customer-form"
         sx={{ fontFamily: theme.typography.fontFamily, fontSizeAdjust: "from-font" }}
       >
-        <Box ref={root} sx={{ p: 2, m: "auto", maxWidth: 900 }}>
+        <Box ref={root} sx={{ py: 2, m: "auto", maxWidth: 900 }}>
           {!resources ? (
             <Box sx={{ textAlign: "center", py: 6 }}>
               {loadError ? (
