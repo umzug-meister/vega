@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { groupEntries, yearBefore } from "../src/statistics/statistics-data.js";
+import { defaultRange, groupEntries } from "../src/statistics/statistics-data.js";
 
 test("weeks start on Monday and partial weeks count only selected days", () => {
   const rows = groupEntries([
@@ -15,10 +15,35 @@ test("weeks start on Monday and partial weeks count only selected days", () => {
   ]);
 });
 
-test("monthly aggregation crosses years and leap day is clamped", () => {
+test("monthly aggregation crosses years", () => {
   assert.deepEqual(groupEntries([
     { day: "2026-12-31", source: "schnell", count: 2 },
     { day: "2027-01-01", source: "schnell", count: 1 },
   ], "2026-12-31", "2027-01-01", "month").map((row) => row.counts.schnell), [2, 1]);
-  assert.equal(yearBefore("2024-02-29"), "2023-02-28");
+});
+
+test("only the five shown categories count and umzugruckzuck.de variants are summed", () => {
+  const rows = groupEntries([
+    { day: "2026-12-10", source: "individuelle", count: 1 },
+    { day: "2026-12-10", source: "schnell", count: 2 },
+    { day: "2026-12-10", source: "check24", count: 3 },
+    { day: "2026-12-10", source: "gemini", count: 4 },
+    { day: "2026-12-10", source: "umzugruckzuck.de", count: 5 },
+    { day: "2026-12-10", source: "UmzugRuckZuck", count: 6 },
+    { day: "2026-12-10", source: "umzugruckzuck24.de", count: 7 },
+    { day: "2026-12-10", source: "express", count: 8 },
+    { day: "2026-12-10", source: "Moebelliste", count: 9 },
+    { day: "2026-12-10", source: "Unbekannt/Sonstige", count: 10 },
+  ], "2026-12-10", "2026-12-10", "day");
+  assert.deepEqual(rows, [{
+    start: "2026-12-10", end: "2026-12-10",
+    counts: { individuelle: 1, schnell: 2, check24: 3, gemini: 4, "umzugruckzuck.de": 18 },
+  }]);
+});
+
+test("default range covers the last 30 days including today", () => {
+  assert.deepEqual(defaultRange("2026-12-12", "2024-12-12"),
+    { from: "2026-11-13", to: "2026-12-12" });
+  assert.deepEqual(defaultRange("2026-12-12", "2026-12-01"),
+    { from: "2026-12-01", to: "2026-12-12" });
 });

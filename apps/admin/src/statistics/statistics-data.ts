@@ -1,12 +1,20 @@
 export const SOURCE_NAMES = [
-  "individuelle", "gemini", "check24", "umzugruckzuck.de", "schnell",
-  "express", "Moebelliste", "UmzugRuckZuck", "umzugruckzuck24.de",
-  "Unbekannt/Sonstige",
+  "individuelle", "schnell", "check24", "gemini", "umzugruckzuck.de",
 ] as const;
 export type Source = typeof SOURCE_NAMES[number];
 export type Resolution = "day" | "week" | "month";
 export interface Entry { day: string; source: string; count: number }
 export interface Bucket { start: string; end: string; counts: Record<string, number> }
+
+const SOURCE_CATEGORIES: Record<string, Source> = {
+  individuelle: "individuelle",
+  schnell: "schnell",
+  check24: "check24",
+  gemini: "gemini",
+  "umzugruckzuck.de": "umzugruckzuck.de",
+  UmzugRuckZuck: "umzugruckzuck.de",
+  "umzugruckzuck24.de": "umzugruckzuck.de",
+};
 
 export function shiftDay(day: string, count: number): string {
   const date = new Date(`${day}T00:00:00Z`);
@@ -14,10 +22,9 @@ export function shiftDay(day: string, count: number): string {
   return date.toISOString().slice(0, 10);
 }
 
-export function yearBefore(day: string): string {
-  const [year, month, date] = day.split("-").map(Number);
-  const lastDay = new Date(Date.UTC(year! - 1, month!, 0)).getUTCDate();
-  return `${year! - 1}-${String(month).padStart(2, "0")}-${String(Math.min(date!, lastDay)).padStart(2, "0")}`;
+export function defaultRange(today: string, availableFrom: string): { from: string; to: string } {
+  const start = shiftDay(today, -29);
+  return { from: start < availableFrom ? availableFrom : start, to: today };
 }
 
 export function groupEntries(entries: Entry[], from: string, to: string, resolution: Resolution): Bucket[] {
@@ -39,8 +46,11 @@ export function groupEntries(entries: Entry[], from: string, to: string, resolut
       grouped.set(key, bucket);
     }
     bucket.end = day;
-    for (const entry of byDay.get(day) ?? [])
-      bucket.counts[entry.source] = (bucket.counts[entry.source] ?? 0) + entry.count;
+    for (const entry of byDay.get(day) ?? []) {
+      const category = SOURCE_CATEGORIES[entry.source];
+      if (category)
+        bucket.counts[category] = (bucket.counts[category] ?? 0) + entry.count;
+    }
   }
   return [...grouped.values()];
 }
