@@ -30,7 +30,7 @@ test("statistics defaults to the last 30 days, shows stacked bars without source
   assert.equal(dates[1]?.value, "2026-12-12");
   assert.equal(view.container.querySelectorAll('input[type="radio"]').length, 0);
   const chips = [...view.container.querySelectorAll('[aria-pressed]')];
-  assert.deepEqual(chips.map((chip) => [chip.textContent, chip.getAttribute("aria-pressed")]),
+  assert.deepEqual(chips.map((chip) => [chip.querySelector(".MuiChip-label")?.textContent, chip.getAttribute("aria-pressed")]),
     [["Tag", "false"], ["Woche", "true"], ["Monat", "false"]]);
   const row = [...view.container.querySelectorAll("tbody tr")].find((item) => item.textContent?.includes("07.12.26"));
   assert.ok(row);
