@@ -262,16 +262,6 @@ export function AdminSidebar({
             </ListItemButton>
             <ListItemButton
               sx={listItemButtonSx}
-              title="Auftragsquellen"
-              aria-label="Auftragsquellen"
-              selected={pathname === "/statistics"}
-              onClick={() => navigate("/statistics")}
-            >
-              <ListItemIcon><InsightsOutlined /></ListItemIcon>
-              {!sidebarCollapsed && <ListItemText primary="Auftragsquellen" />}
-            </ListItemButton>
-            <ListItemButton
-              sx={listItemButtonSx}
               title="E-Mail Postfach"
               aria-label="E-Mail Postfach"
               selected={pathname === "/inbox"}
@@ -474,6 +464,17 @@ export function AdminSidebar({
                 </Collapse>
               </>
             )}
+            <ListItemButton
+              sx={listItemButtonSx}
+              title="Statistik"
+              aria-label="Statistik"
+              aria-current={pathname === "/statistics" ? "page" : undefined}
+              selected={pathname === "/statistics"}
+              onClick={() => navigate("/statistics")}
+            >
+              <ListItemIcon><InsightsOutlined /></ListItemIcon>
+              {!sidebarCollapsed && <ListItemText primary="Statistik" />}
+            </ListItemButton>
             {!sidebarCollapsed && <Divider sx={{ my: 1 }} />}
             <ListItemButton
               sx={listItemButtonSx}

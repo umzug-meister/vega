@@ -94,7 +94,6 @@ export function OrderSourceStatisticsPage() {
   return (
     <Stack spacing={2}>
       <Typography variant="h5" component="h1">Auftragsquellen</Typography>
-      <Alert severity="info">Nur nachweisbare Root-Aufträge werden gezählt. Bereits gelöschte oder nicht eindeutig erkennbare Altaufträge fehlen möglicherweise. Die Quelle entspricht dem Wert bei der ersten Erfassung.</Alert>
       {last ? <Typography>Letzter erfolgreicher Lauf: {new Intl.DateTimeFormat("de-DE", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Berlin" }).format(last)} Uhr (Europe/Berlin). Tage ab {formatDay(lastDay!)} sind vorläufig.</Typography> : <Alert severity="warning">Die Statistik wurde noch nicht erstmals berechnet.</Alert>}
       {data.firstRunAt && <Typography variant="body2">Statistik erfasst seit {new Intl.DateTimeFormat("de-DE", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Berlin" }).format(new Date(data.firstRunAt))} Uhr.</Typography>}
       {data.lastScheduledDay && data.lastScheduledDay < data.expectedScheduledDay && <Alert severity="warning">Der geplante Lauf ist überfällig. Der angezeigte Datenstand wird beim nächsten verfügbaren Scheduler-Termin aktualisiert.</Alert>}

@@ -68,6 +68,37 @@ test("sidebar collapse remains accessible and preserves navigation", async () =>
   }
 });
 
+test("statistics is the last main navigation item for both roles", async () => {
+  const route = resolveAdminRoute("/statistics");
+  assert.ok(route);
+  for (const role of ["Admin", "Kundenberater"] as const) {
+    const navigated: string[] = [];
+    const app = await mount(createElement(AdminShell, {
+      user: { ...admin, role },
+      route,
+      pathname: route.path,
+      navigate: (path: string) => navigated.push(path),
+      children: null,
+    }), route.path);
+    try {
+      assert.equal(app.container.querySelector("header h1")?.textContent, "Statistik");
+      assert.equal(app.window.document.title, "Vega | Statistik");
+      const items = [...app.container.querySelectorAll('[aria-label="Hauptmenü"] .MuiListItemButton-root')]
+        .map((item) => item.getAttribute("aria-label"));
+      assert.ok(items.indexOf("Archiv") < items.indexOf("Statistik"));
+      if (role === "Admin") assert.ok(items.indexOf("Verwaltung") < items.indexOf("Statistik"));
+      assert.equal(items[items.indexOf("Statistik") + 1], "Mein Profil");
+      const statistics = app.container.querySelector('[aria-label="Statistik"]');
+      assert.equal(statistics?.getAttribute("aria-current"), "page");
+      assert.ok(statistics);
+      await app.click(statistics);
+      assert.deepEqual(navigated, ["/statistics"]);
+    } finally {
+      await app.cleanup();
+    }
+  }
+});
+
 test("admin content uses the available width without a maximum", async () => {
   const app = await mount(shell(), "/offers");
   try {
