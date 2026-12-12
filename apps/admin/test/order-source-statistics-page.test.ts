@@ -18,6 +18,7 @@ test("statistics shows weekly data, toggles sources and exposes the numbers in a
   context.after(() => view.cleanup());
   await view.flush();
   assert.ok(view.container.textContent?.includes("Letzter erfolgreicher Lauf"));
+  assert.equal(view.container.textContent?.includes("Nur nachweisbare Root-Aufträge"), false);
   const dates = view.container.querySelectorAll<HTMLInputElement>('input[type="date"]');
   assert.equal(dates[0]?.value, "2025-12-13");
   assert.equal(dates[1]?.value, "2026-12-12");

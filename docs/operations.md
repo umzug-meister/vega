@@ -23,7 +23,7 @@ Stand muss der Betreiber anhand konkreter Ergebnisse beurteilen.
   `hostinger-mail-cron.md`.
 - **Auftragsquellen:** Den gesonderten 23-Uhr-Lauf und das Nachholen im nächsten
   verfügbaren Slot mit Testdaten nachweisen. Die Statistik zeigt den letzten
-  erfolgreichen Lauf und weist auf unvollständige Historie hin. Aggregate werden
+  erfolgreichen Lauf; die Historie kann unvollständig sein. Aggregate werden
   24 Monate ab Auftragstag aufbewahrt; Fehler erscheinen als
   `order-source-statistics-failed` ohne Auftragsdaten.
 - **Provider und Einbettung:** Mailversand einschließlich Reset, Anhängen,
