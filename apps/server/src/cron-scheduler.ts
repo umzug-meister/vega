@@ -30,6 +30,11 @@ export function isWithinCronWindow(now: Date): boolean {
   return hour >= START_HOUR && hour < END_HOUR_EXCLUSIVE;
 }
 
+export function isStatisticsCronSlot(now: Date): boolean {
+  return Number(berlinHourFormatter.format(now)) === 23 &&
+    now.getUTCMinutes() === 0;
+}
+
 export function startCronScheduler(
   run: (slot: Date) => Promise<boolean>,
   log: CronLogger,
@@ -56,7 +61,8 @@ export function startCronScheduler(
 
       const scheduledAt = runtime.now();
       scheduleNext();
-      if (!isWithinCronWindow(scheduledAt)) return;
+      const slot = new Date(Math.round(scheduledAt.getTime() / CRON_INTERVAL_MS) * CRON_INTERVAL_MS);
+      if (!isWithinCronWindow(slot) && !isStatisticsCronSlot(slot)) return;
 
       if (inProgress) {
         log("cron-scheduler-skipped", {
@@ -68,7 +74,6 @@ export function startCronScheduler(
 
       inProgress = true;
       // Round to the nearest boundary so slightly early or late timers in different processes agree on the slot.
-      const slot = new Date(Math.round(scheduledAt.getTime() / CRON_INTERVAL_MS) * CRON_INTERVAL_MS);
       void Promise.resolve()
         .then(() => run(slot))
         .catch((error: unknown) => {

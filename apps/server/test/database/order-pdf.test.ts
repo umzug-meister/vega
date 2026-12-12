@@ -46,6 +46,7 @@ test("Admin and Kundenberater export current saved orders with auth gates, attac
   });
   const path = `/api/admin/orders/${order.orderNumber}/pdf`;
   assert.equal((await fetch(`${base}${path}`)).status, 401);
+  assert.equal((await fetch(`${base}/api/admin/order-source-statistics`)).status, 401);
   const password = "Pdf-test-only-password1";
   for (const role of ["Admin", "Kundenberater"]) {
     await prisma.order.update({ where: { id: orderId }, data: { pdfFilename: null } });
@@ -63,10 +64,19 @@ test("Admin and Kundenberater export current saved orders with auth gates, attac
     const cookie = signedIn.headers.getSetCookie().map((entry) => entry.split(";")[0]).join("; ");
     const headers = { Cookie: cookie };
     // TOTP is only mandatory for admins; the Kundenberater export is counted below.
-    if (role === "Admin") assert.equal((await fetch(`${base}${path}`, { headers })).status, 403);
+    if (role === "Admin") {
+      assert.equal((await fetch(`${base}${path}`, { headers })).status, 403);
+      assert.equal((await fetch(`${base}/api/admin/order-source-statistics`, { headers })).status, 403);
+    }
     await prisma.user.update({ where: { id }, data: { twoFactorEnabled: true, mustChangePassword: true } });
     assert.equal((await fetch(`${base}${path}`, { headers })).status, 403);
     await prisma.user.update({ where: { id }, data: { mustChangePassword: false } });
+    const statistics = await fetch(`${base}/api/admin/order-source-statistics`, { headers });
+    assert.equal(statistics.status, 200);
+    assert.equal(statistics.headers.get("Cache-Control"), "no-store");
+    const statisticsBody = await statistics.text();
+    assert.equal(statisticsBody.includes("Ada Beispiel"), false);
+    assert.ok(Array.isArray(record(record(JSON.parse(statisticsBody)).data).entries));
     const response = await fetch(`${base}${path}`, { headers });
     assert.equal(response.status, 200);
     assert.equal(response.headers.get("Cache-Control"), "no-store");

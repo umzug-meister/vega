@@ -4,6 +4,8 @@ import { createConfiguredMailService } from "./mail/configured-mail-service.js";
 import { resolveMaintenanceLimit, runMailMaintenance } from "./mail/mail-maintenance.js";
 import { runArchiveMaintenance } from "./maintenance/archive-maintenance.js";
 import { runCron, type CronLogger } from "./cron-runner.js";
+import { isWithinCronWindow } from "./cron-scheduler.js";
+import { collectOrderSourceStatistics } from "./maintenance/order-source-statistics.js";
 
 const cronLog = createLogger("cron");
 export const logCronEvent: CronLogger = (event, fields = {}) => {
@@ -41,12 +43,22 @@ export async function runScheduledMaintenanceCron(
   log: CronLogger = logCronEvent,
   claim: (slot: Date) => Promise<boolean> = claimMaintenanceSlot,
   run: (log: CronLogger) => Promise<boolean> = runMaintenanceCron,
+  collect: (now: Date) => Promise<boolean> = collectOrderSourceStatistics,
 ): Promise<boolean> {
   if (!(await claim(slot))) {
     log("cron-slot-claimed-elsewhere", { slot: slot.toISOString(), pid: process.pid });
     return true;
   }
-  return run(log);
+  let statisticsOk = true;
+  try {
+    const updated = await collect(new Date(Math.max(slot.getTime(), Date.now())));
+    if (updated) log("order-source-statistics-completed", { slot: slot.toISOString() });
+  } catch {
+    statisticsOk = false;
+    log("order-source-statistics-failed", { code: "ORDER_SOURCE_STATISTICS_FAILED" });
+  }
+  const maintenanceOk = isWithinCronWindow(slot) ? await run(log) : true;
+  return statisticsOk && maintenanceOk;
 }
 import { randomUUID } from "node:crypto";
 import { createLogger } from "@vega/logging";

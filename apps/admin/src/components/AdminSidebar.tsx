@@ -16,6 +16,7 @@ import {
   Inventory2Outlined,
   LocalOfferOutlined,
   LogoutOutlined,
+  InsightsOutlined,
   PaymentsOutlined,
   PeopleAltOutlined,
   ReceiptLongOutlined,
@@ -258,6 +259,16 @@ export function AdminSidebar({
                 <FormatListNumberedOutlined />
               </ListItemIcon>
               {!sidebarCollapsed && <ListItemText primary="Aufträge" />}
+            </ListItemButton>
+            <ListItemButton
+              sx={listItemButtonSx}
+              title="Auftragsquellen"
+              aria-label="Auftragsquellen"
+              selected={pathname === "/statistics"}
+              onClick={() => navigate("/statistics")}
+            >
+              <ListItemIcon><InsightsOutlined /></ListItemIcon>
+              {!sidebarCollapsed && <ListItemText primary="Auftragsquellen" />}
             </ListItemButton>
             <ListItemButton
               sx={listItemButtonSx}

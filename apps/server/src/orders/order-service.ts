@@ -91,6 +91,7 @@ export async function createOrder(
         customerName,
         customerEmail: normalizedInput.customer.email || null,
         customerPhone: normalizedInput.customer.phone,
+        statisticsIsRoot: true,
         // `source` is the business-facing acquisition channel displayed in the
         // order list, never the technical caller type (public/admin).
         source:

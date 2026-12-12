@@ -21,6 +21,11 @@ Stand muss der Betreiber anhand konkreter Ergebnisse beurteilen.
   abgelehnte Mails) mit fälligen Testdatensätzen prüfen; Backups und Restore
   praktisch nachweisen. Vorgehen und Umgang mit unklarem Versand stehen in
   `hostinger-mail-cron.md`.
+- **Auftragsquellen:** Den gesonderten 23-Uhr-Lauf und das Nachholen im nächsten
+  verfügbaren Slot mit Testdaten nachweisen. Die Statistik zeigt den letzten
+  erfolgreichen Lauf und weist auf unvollständige Historie hin. Aggregate werden
+  24 Monate ab Auftragstag aufbewahrt; Fehler erscheinen als
+  `order-source-statistics-failed` ohne Auftragsdaten.
 - **Provider und Einbettung:** Mailversand einschließlich Reset, Anhängen,
   Ablehnung und unklarem Ergebnis, WordPress-Loader/CORS/CSP, Formular und
   Upload sowie Google Places/Routes mit echten Testzugängen prüfen. Schlüssel
