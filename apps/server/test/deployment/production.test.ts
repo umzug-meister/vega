@@ -60,7 +60,7 @@ test("Hostinger's require entrypoint serves API, both frontends and absolute loa
   assert.deepEqual(await health.json(), { status: "ok", service: "vega" });
   assert.equal(health.headers.get("access-control-allow-origin"), "https://wordpress.example.test");
   assert.ok(health.headers.get("content-security-policy"));
-  for (const path of ["/login", "/customer-form/v1/", "/customer-form/v2/", "/maintenance"]) {
+  for (const path of ["/login", "/customer-form/v1/", "/customer-form/v2/", "/maintenance", "/statistics"]) {
     const response = await fetch(`${base}${path}`);
     assert.equal(response.status, 200);
     assert.match(response.headers.get("content-type") ?? "", /text\/html/u);

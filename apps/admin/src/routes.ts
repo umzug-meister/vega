@@ -12,6 +12,7 @@ export interface AdminRoute {
 
 const fixedAdminRoutes: Record<string, AdminRoute> = {
   "/": { path: "/", title: "Aufträge" },
+  "/statistics": { path: "/statistics", title: "Auftragsquellen" },
   "/inbox": { path: "/inbox", title: "E-Mail Postfach" },
   "/invoices": {
     path: "/invoices",
