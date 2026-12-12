@@ -10,6 +10,8 @@ test("statistics defaults to the last 30 days, shows stacked bars without source
     firstRunAt: "2026-12-10T22:00:00Z", lastSuccessfulAt: "2026-12-11T22:00:00Z",
     lastScheduledDay: "2026-12-11", expectedScheduledDay: "2026-12-11",
     entries: [
+      { day: "2026-12-10", source: "individuelle", count: 1 },
+      { day: "2026-12-10", source: "check24", count: 1 },
       { day: "2026-12-10", source: "gemini", count: 2 },
       { day: "2026-12-10", source: "schnell", count: 3 },
       { day: "2026-12-10", source: "umzugruckzuck.de", count: 1 },
@@ -35,7 +37,11 @@ test("statistics defaults to the last 30 days, shows stacked bars without source
   const row = [...view.container.querySelectorAll("tbody tr")].find((item) => item.textContent?.includes("07.12.26"));
   assert.ok(row);
   assert.deepEqual([...row.querySelectorAll("td")].map((cell) => cell.textContent),
-    ["0", "3", "0", "2", "7", "12"]);
+    ["1", "3", "1", "2", "7", "14"]);
+  const segmentFills = [...view.container.querySelectorAll('svg[role="img"] rect')]
+    .map((rect) => rect.getAttribute("fill"))
+    .filter((fill) => fill && fill !== "transparent");
+  assert.deepEqual(segmentFills, ["#F59E0B", "#16A34A", "#9333EA", "#DC2626", "#2563EB"]);
   assert.equal(view.container.querySelectorAll('input[type="checkbox"]').length, 0);
   assert.equal(view.container.textContent?.includes("Quellen einblenden"), false);
   for (const label of ["individuelle", "schnell", "check24", "gemini", "umzugruckzuck.de"])

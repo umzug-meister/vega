@@ -18,7 +18,8 @@ interface Statistics {
   entries: Entry[];
 }
 
-const colors = ["#075985", "#0f766e", "#3f6212", "#9a3412", "#6b21a8"];
+// Reihenfolge wie SOURCE_NAMES: individuelle, schnell, check24, gemini, umzugruckzuck.de
+const colors = ["#F59E0B", "#16A34A", "#9333EA", "#DC2626", "#2563EB"];
 const formatDay = (day: string) => new Intl.DateTimeFormat("de-DE", { timeZone: "UTC", dateStyle: "short" }).format(new Date(`${day}T00:00:00Z`));
 const period = (bucket: Bucket) => bucket.start === bucket.end ? formatDay(bucket.start) : `${formatDay(bucket.start)} - ${formatDay(bucket.end)}`;
 
