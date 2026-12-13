@@ -26,8 +26,8 @@ zusätzlich dessen `AGENTS.md` lesen.
   Mail-Provider, nicht den gesamten Vega-Fach-API-Vertrag. Für Vega-Routen und
   Geschäftsregeln gelten `docs/` und die dort freigegebenen Verträge.
 - Die Hostinger-Zieldatenbank läuft laut `SELECT VERSION()` auf MariaDB
-  `11.8.9` (`11.8.9-MariaDB-log`). `docker-compose.yml` und CI pinnen dieselbe
-  Version. Details stehen in `docs/operations.md`.
+  `11.8.9` (`11.8.9-MariaDB-log`). `docker-compose.yml` und CI pinnen
+  MariaDB 11.8.10. Details stehen in `docs/operations.md`.
 
 ## Vorgehen bei Änderungen
 
