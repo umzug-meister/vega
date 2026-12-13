@@ -13,22 +13,22 @@
     "@emotion/styled": "11.14.1",
     "@fontsource/montserrat": "^5.2.8",
     "@mui/icons-material": "^9.4.0",
-    "@mui/material": "9.5.0",
-    "@tiptap/extension-table": "3.33.1",
-    "@tiptap/extension-text-style": "3.33.1",
-    "@tiptap/pm": "3.33.1",
-    "@tiptap/react": "3.33.1",
-    "@tiptap/starter-kit": "3.33.1",
+    "@mui/material": "9.6.0",
+    "@tiptap/extension-table": "3.35.2",
+    "@tiptap/extension-text-style": "3.35.2",
+    "@tiptap/pm": "3.35.2",
+    "@tiptap/react": "3.35.2",
+    "@tiptap/starter-kit": "3.35.2",
     "@vega/domain": "0.1.0",
-    "better-auth": "1.7.22",
+    "better-auth": "1.7.30",
     "qrcode.react": "4.2.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "@types/react": "19.3.0",
+    "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
-    "@vitejs/plugin-react": "6.3.0",
-    "vite": "8.3.6"
+    "@vitejs/plugin-react": "6.3.1",
+    "vite": "8.4.2"
   }
 }
