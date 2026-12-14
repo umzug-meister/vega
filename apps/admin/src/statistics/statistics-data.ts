@@ -22,8 +22,16 @@ export function shiftDay(day: string, count: number): string {
   return date.toISOString().slice(0, 10);
 }
 
-export function defaultRange(today: string, availableFrom: string): { from: string; to: string } {
-  const start = shiftDay(today, -29);
+export type PeriodPreset = "7" | "30" | "90" | "custom";
+export const PERIOD_PRESETS: ReadonlyArray<{ value: PeriodPreset; label: string }> = [
+  { value: "7", label: "7 Tage" },
+  { value: "30", label: "30 Tage" },
+  { value: "90", label: "90 Tage" },
+  { value: "custom", label: "Zeitraum wählen" },
+];
+
+export function presetRange(preset: Exclude<PeriodPreset, "custom">, today: string, availableFrom: string): { from: string; to: string } {
+  const start = shiftDay(today, -(Number(preset) - 1));
   return { from: start < availableFrom ? availableFrom : start, to: today };
 }
 

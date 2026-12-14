@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { defaultRange, groupEntries } from "../src/statistics/statistics-data.js";
+import { groupEntries, presetRange } from "../src/statistics/statistics-data.js";
 
 test("weeks start on Monday and partial weeks count only selected days", () => {
   const rows = groupEntries([
@@ -41,9 +41,13 @@ test("only the five shown categories count and umzugruckzuck.de variants are sum
   }]);
 });
 
-test("default range covers the last 30 days including today", () => {
-  assert.deepEqual(defaultRange("2026-12-12", "2024-12-12"),
+test("preset ranges cover the last 7, 30 and 90 days including today", () => {
+  assert.deepEqual(presetRange("7", "2026-12-12", "2024-12-12"),
+    { from: "2026-12-06", to: "2026-12-12" });
+  assert.deepEqual(presetRange("30", "2026-12-12", "2024-12-12"),
     { from: "2026-11-13", to: "2026-12-12" });
-  assert.deepEqual(defaultRange("2026-12-12", "2026-12-01"),
+  assert.deepEqual(presetRange("90", "2026-12-12", "2024-12-12"),
+    { from: "2026-09-14", to: "2026-12-12" });
+  assert.deepEqual(presetRange("30", "2026-12-12", "2026-12-01"),
     { from: "2026-12-01", to: "2026-12-12" });
 });
