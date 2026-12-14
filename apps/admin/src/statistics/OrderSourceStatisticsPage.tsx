@@ -1,12 +1,14 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import {
-  Alert, Box, Button, Chip, CircularProgress, FormControl,
-  FormLabel, Stack, Table, TableBody, TableCell,
-  TableContainer, TableHead, TableRow, TextField, Tooltip, Typography,
+  Alert, Box, CircularProgress, FormControl, FormLabel, IconButton,
+  Stack, Table, TableBody, TableCell,
+  TableContainer, TableHead, TableRow, TextField, ToggleButton,
+  ToggleButtonGroup, Tooltip, Typography,
 } from "@mui/material";
+import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
 import { apiRequest } from "../api/api-request.js";
 import { AdminCard } from "../components/AdminCard.js";
-import { defaultRange, groupEntries, SOURCE_NAMES, type Bucket, type Entry, type Resolution } from "./statistics-data.js";
+import { groupEntries, PERIOD_PRESETS, presetRange, SOURCE_NAMES, type Bucket, type Entry, type PeriodPreset, type Resolution } from "./statistics-data.js";
 
 interface Statistics {
   today: string;
@@ -75,22 +77,43 @@ function BarChart({ buckets }: { buckets: Bucket[] }) {
 export function OrderSourceStatisticsPage() {
   const [data, setData] = useState<Statistics | null>(null);
   const [error, setError] = useState("");
+  const [preset, setPreset] = useState<PeriodPreset>("7");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
-  const [range, setRange] = useState({ from: "", to: "" });
-  const [resolution, setResolution] = useState<Resolution>("week");
+  const [customRange, setCustomRange] = useState({ from: "", to: "" });
+  const [resolution, setResolution] = useState<Resolution>("day");
+  const periodGroupRef = useRef<HTMLDivElement>(null);
+  const [periodWidth, setPeriodWidth] = useState<number>();
+  useEffect(() => {
+    const group = periodGroupRef.current;
+    if (!data || !group) return;
+    if (group.offsetWidth > 0) setPeriodWidth(group.offsetWidth);
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => setPeriodWidth(group.offsetWidth));
+    observer.observe(group);
+    return () => observer.disconnect();
+  }, [data]);
   useEffect(() => {
     const controller = new AbortController();
     void apiRequest<Statistics>("/api/admin/order-source-statistics", "GET", undefined, { signal: controller.signal })
       .then((result) => {
         setData(result);
-        const initialRange = defaultRange(result.today, result.availableFrom);
-        setFrom(initialRange.from); setTo(initialRange.to); setRange(initialRange);
+        const initialRange = presetRange("7", result.today, result.availableFrom);
+        setFrom(initialRange.from); setTo(initialRange.to); setCustomRange(initialRange);
       })
       .catch((cause: unknown) => { if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "Die Statistik konnte nicht geladen werden."); });
     return () => controller.abort();
   }, []);
+  const range = useMemo(() => data ? preset === "custom" ? customRange : presetRange(preset, data.today, data.availableFrom) : { from: "", to: "" }, [data, preset, customRange]);
   const buckets = useMemo(() => data && range.from && range.to ? groupEntries(data.entries, range.from, range.to, resolution) : [], [data, range, resolution]);
+  const fieldWidth = periodWidth === undefined ? undefined : (periodWidth - 16) / 2;
+  function selectPreset(next: PeriodPreset) {
+    if (!data) return;
+    setError("");
+    setPreset(next);
+    const nextRange = next === "custom" ? customRange : presetRange(next, data.today, data.availableFrom);
+    setFrom(nextRange.from); setTo(nextRange.to);
+  }
   function applyRange(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!data || !from || !to || from < data.availableFrom || to > data.today || from > to) {
@@ -98,7 +121,7 @@ export function OrderSourceStatisticsPage() {
       return;
     }
     setError("");
-    setRange({ from, to });
+    setCustomRange({ from, to });
   }
   if (!data) return error ? <Alert severity="error">{error}</Alert> : <CircularProgress aria-label="Statistik wird geladen" />;
   const last = data.lastSuccessfulAt ? new Date(data.lastSuccessfulAt) : null;
@@ -111,28 +134,51 @@ export function OrderSourceStatisticsPage() {
       {data.lastScheduledDay && data.lastScheduledDay < data.expectedScheduledDay && <Alert severity="warning">Der geplante Lauf ist überfällig. Der angezeigte Datenstand wird beim nächsten verfügbaren Scheduler-Termin aktualisiert.</Alert>}
       {error && <Alert severity="error">{error}</Alert>}
       <AdminCard>
-        <Box component="form" onSubmit={applyRange}>
-          <Stack direction={{ xs: "column", sm: "row" }} spacing={2} sx={{ alignItems: { sm: "center" } }}>
-            <TextField label="Von" type="date" value={from} onChange={(event) => setFrom(event.target.value)} required slotProps={{ inputLabel: { shrink: true }, htmlInput: { min: data.availableFrom, max: data.today } }} />
-            <TextField label="Bis" type="date" value={to} onChange={(event) => setTo(event.target.value)} required slotProps={{ inputLabel: { shrink: true }, htmlInput: { min: data.availableFrom, max: data.today } }} />
-            <Button type="submit" variant="contained">Zeitraum anzeigen</Button>
-          </Stack>
-        </Box>
+        <Stack direction={{ xs: "column", md: "row" }} spacing={{ xs: 2, md: 4 }} useFlexGap sx={{ alignItems: { md: "flex-end" }, flexWrap: "wrap" }}>
+          <FormControl>
+            <FormLabel id="statistics-period">Zeitraum</FormLabel>
+            <ToggleButtonGroup
+              ref={periodGroupRef}
+              value={preset}
+              exclusive
+              size="small"
+              aria-labelledby="statistics-period"
+              onChange={(_event, value: PeriodPreset | null) => { if (value) selectPreset(value); }}
+              sx={{ mt: 1, "& .MuiToggleButton-root": { minWidth: 70, height: 40 } }}
+            >
+              {PERIOD_PRESETS.map(({ value, label }) => (
+                <ToggleButton key={value} value={value}>{label}</ToggleButton>
+              ))}
+            </ToggleButtonGroup>
+          </FormControl>
+          {preset === "custom" && (
+            <Box component="form" onSubmit={applyRange}>
+              <Stack direction={{ xs: "column", sm: "row" }} spacing={2} useFlexGap sx={{ alignItems: { sm: "center" }, flexWrap: "wrap" }}>
+                <TextField label="Von" type="date" value={from} onChange={(event) => setFrom(event.target.value)} required sx={{ width: fieldWidth, flexShrink: 0, "& .MuiInputBase-root": { height: 40 } }} slotProps={{ inputLabel: { shrink: true }, htmlInput: { min: data.availableFrom, max: data.today } }} />
+                <TextField label="Bis" type="date" value={to} onChange={(event) => setTo(event.target.value)} required sx={{ width: fieldWidth, flexShrink: 0, "& .MuiInputBase-root": { height: 40 } }} slotProps={{ inputLabel: { shrink: true }, htmlInput: { min: data.availableFrom, max: data.today } }} />
+                <Tooltip title="Zeitraum anzeigen">
+                  <IconButton type="submit" aria-label="Zeitraum anzeigen" sx={{ mt: 0.5, bgcolor: "primary.main", color: "primary.contrastText", "&:hover": { bgcolor: "primary.dark" } }}>
+                    <ArrowForwardIcon fontSize="small" />
+                  </IconButton>
+                </Tooltip>
+              </Stack>
+            </Box>
+          )}
+        </Stack>
         <FormControl sx={{ mt: 2 }}>
           <FormLabel id="statistics-resolution">Gruppierung</FormLabel>
-          <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap", mt: 1 }} role="group" aria-labelledby="statistics-resolution">
-            {([["day", "Tag"], ["week", "Woche"], ["month", "Monat"]] as const).map(([value, label]) => (
-              <Chip
-                key={value}
-                label={label}
-                clickable
-                aria-pressed={resolution === value}
-                color={resolution === value ? "primary" : "default"}
-                variant={resolution === value ? "filled" : "outlined"}
-                onClick={() => setResolution(value)}
-              />
-            ))}
-          </Stack>
+          <ToggleButtonGroup
+            value={resolution}
+            exclusive
+            size="small"
+            aria-labelledby="statistics-resolution"
+            onChange={(_event, value: Resolution | null) => { if (value) setResolution(value); }}
+            sx={{ mt: 1, "& .MuiToggleButton-root": { minWidth: 70, height: 40 } }}
+          >
+            <ToggleButton value="day">Tag</ToggleButton>
+            <ToggleButton value="week">Woche</ToggleButton>
+            <ToggleButton value="month">Monat</ToggleButton>
+          </ToggleButtonGroup>
         </FormControl>
       </AdminCard>
       {last && <AdminCard>
