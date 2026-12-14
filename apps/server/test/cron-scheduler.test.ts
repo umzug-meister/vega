@@ -19,7 +19,7 @@ test("cron window follows Berlin time across standard and daylight saving time",
   assert.equal(isWithinCronWindow(new Date("2026-07-15T21:00:00.000Z")), false);
 });
 
-test("scheduler aligns to twenty-minute boundaries and runs only inside the window", async () => {
+test("scheduler aligns to twenty-minute boundaries and includes the statistics slot at 23:00", async () => {
   let now = new Date("2026-12-03T03:59:00.000Z");
   let runs = 0;
   const slots: string[] = [];
@@ -63,11 +63,12 @@ test("scheduler aligns to twenty-minute boundaries and runs only inside the wind
   now = new Date("2026-12-03T22:00:00.000Z");
   scheduled[3]?.callback();
   await setImmediate();
-  assert.equal(runs, 3);
+  assert.equal(runs, 4);
   assert.deepEqual(slots, [
     "2026-12-03T04:00:00.000Z",
     "2026-12-03T04:20:00.000Z",
     "2026-12-03T21:40:00.000Z",
+    "2026-12-03T22:00:00.000Z",
   ]);
   stop();
 });

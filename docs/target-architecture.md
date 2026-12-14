@@ -164,12 +164,13 @@ WordPress bleibt CMS und Einbettungsfläche. Es ist nicht länger Order-Backend,
 ### Express-Server
 
 - Statische Admin- und Kundenformular-Builds ausliefern.
-- Admin-SPA am Origin-Root: `/`, `/edit/:id`, `/options`, `/offers`, `/prices`, `/packings`, `/services`, `/categories`, `/furniture`, `/users`, `/maintenance`; zusätzlich `/invoices`, `/invoices/new`, `/invoices/archived`, `/orders/archived`, `/inbox`, `/profile`. Unbekannte Admin-Pfade zeigen 404.
+- Admin-SPA am Origin-Root: `/`, `/edit/:id`, `/options`, `/offers`, `/prices`, `/packings`, `/services`, `/categories`, `/furniture`, `/users`, `/maintenance`; zusätzlich `/invoices`, `/invoices/new`, `/invoices/archived`, `/orders/archived`, `/inbox`, `/profile`, `/statistics`. Unbekannte Admin-Pfade zeigen 404.
 - Better Auth-Routen und Session-Cookies auf Vega hosten.
 - Öffentliche und geschützte API-Router getrennt registrieren.
 - Request-ID, strukturierte Logs, Rate-Limits, CSP und Security-Headers zentral konfigurieren.
 - Node-Laufzeit, Wartungsbefehle und Vega-Skripte verwenden denselben Pino-JSON-Logger. Bibliotheksdiagnosen nur über unterstützte Hooks und mit freigegebenen Feldern übernehmen; Browser-, Tool- und Hosting-Ausgabe bleibt getrennt (siehe [Betriebsdokumentation](./operations.md#fehlerlogs-und-diagnose)).
 - Interner Maintenance-Scheduler im Node-Prozess: alle 20 Minuten von 05:00 bis vor 23:00 Uhr Europe/Berlin; kein ungeschützter öffentlicher Purge-Endpunkt.
+- Auftragsquellen-Statistik: gesonderter Lauf um 23:00 Uhr Europe/Berlin, Erstbefüllung und Nachholen verpasster Läufe im nächsten Maintenance-Slot.
 
 ### Domain Services
 
@@ -211,6 +212,7 @@ WordPress bleibt CMS und Einbettungsfläche. Es ist nicht länger Order-Backend,
 | Eigene Authentifizierung/2FA                          |    ja |            ja |             nein |
 | Kundenanfragen lesen/bearbeiten                       |    ja |            ja |             nein |
 | Angebotskopie erstellen/kopieren/anpassen/archivieren |    ja |            ja |             nein |
+| Aggregierte Auftragsquellen lesen                     |    ja |            ja |             nein |
 | Preis einer einzelnen Angebotskopie anpassen          |    ja |            ja |             nein |
 | E-Mail-Postfach lesen, beantworten, analysieren       |    ja |            ja |             nein |
 | Globale Preise, Services, Möbel, Kategorien ändern    |    ja |          nein |             nein |
@@ -457,6 +459,7 @@ Alle Rechte werden im Backend geprüft. `Admin` hat alle Rechte; `Kundenberater`
 | Angebotskopie                          | eigenständiger Datensatz, eigene Nummer, `edited=true`                                                                                                        |
 | Archivierter Auftrag/Kopie             | Restore-fähig; Purge nach 60 Tagen ab aktueller Archivierung                                                                                                  |
 | Audit eines Auftrags                   | minimaler Aktionsdatensatz; zusammen mit Order-Purge entfernt                                                                                                 |
+| Aggregierte Auftragsquellen            | Tageszahlen ohne Kundendaten; 24 Monate ab Auftragstag, auch nach Order-Purge. Root-/Kopie-Merkmal und Erfassungsmarker verbleiben nur am Auftrag. |
 | GCS-Objekt                             | keine Order-Purge-Kaskade; Lifecycle nach 180 Tagen ab Upload                                                                                                 |
 | Rechnung, Gutschrift, Mahnungsereignis | Admin-Archivierung und Restore; einheitlicher App-Purge 30 Tage nach Archivierung. Externe gesetzliche Archivierung bleibt Betreiberprozess und Go-live-Gate. |
 | E-Mail-Outbox                          | Erfolgreich versendet: Zeile 24 h nach Versand löschen; abgebrochen/nicht eingereiht: 24 h; abgelehnt: 30 Tage. Mailtext und Anhänge abgelehnter Mails werden sofort geleert. `PENDING`/`FAILED`/`SENDING`/`UNKNOWN` bleiben bis zur Klärung. Verlauf bleibt über `EmailEvent`. |
@@ -470,3 +473,13 @@ Lauf aus; `scripts/cron.js` bleibt als manueller Einstieg für Prüfungen
 erhalten. Jeder Purge-Delete ist auf `archivedAt` und `purgeAt <= now`
 beschränkt und damit idempotent; nach einem Teilfehler kann der nächste Lauf
 sicher erneut gestartet werden. Es gibt keinen öffentlichen Purge-Endpunkt.
+
+Die Quellenstatistik zählt Root-Aufträge nach Berliner Erstellungstag und
+friert die Quelle bei der ersten Erfassung ein. Eine dauerhafte Kennzeichnung
+verhindert die Zählung neuer Kopien nach dem Löschen ihres Ursprungs. Für
+bestehende Orders zählt nur ein nachweisendes Anlageereignis ohne Kopieereignis.
+Gelöschte oder nicht eindeutig erkennbare Altaufträge fehlen möglicherweise.
+Aggregate und Erfassungsmarker werden transaktional aktualisiert. Der Lauf um
+23:00 Uhr schließt den aktuellen Tag nicht ab; dessen letzte Stunde wird am
+Folgetag erfasst. Verpasste Läufe werden im nächsten verfügbaren Scheduler-Slot
+nachgeholt; bereits vor Erfassung gelöschte Orders sind nicht rekonstruierbar.

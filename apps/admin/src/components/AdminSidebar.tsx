@@ -16,6 +16,7 @@ import {
   Inventory2Outlined,
   LocalOfferOutlined,
   LogoutOutlined,
+  InsightsOutlined,
   PaymentsOutlined,
   PeopleAltOutlined,
   ReceiptLongOutlined,
@@ -463,6 +464,17 @@ export function AdminSidebar({
                 </Collapse>
               </>
             )}
+            <ListItemButton
+              sx={listItemButtonSx}
+              title="Statistik"
+              aria-label="Statistik"
+              aria-current={pathname === "/statistics" ? "page" : undefined}
+              selected={pathname === "/statistics"}
+              onClick={() => navigate("/statistics")}
+            >
+              <ListItemIcon><InsightsOutlined /></ListItemIcon>
+              {!sidebarCollapsed && <ListItemText primary="Statistik" />}
+            </ListItemButton>
             {!sidebarCollapsed && <Divider sx={{ my: 1 }} />}
             <ListItemButton
               sx={listItemButtonSx}

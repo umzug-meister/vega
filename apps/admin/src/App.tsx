@@ -27,6 +27,11 @@ const InboxPage = lazy(() =>
     default: module.InboxPage,
   })),
 );
+const OrderSourceStatisticsPage = lazy(() =>
+  import("./statistics/OrderSourceStatisticsPage.js").then((module) => ({
+    default: module.OrderSourceStatisticsPage,
+  })),
+);
 const ProfilePage = lazy(() =>
   import("./profile/ProfilePage.js").then((module) => ({
     default: module.ProfilePage,
@@ -277,6 +282,7 @@ export function App() {
     }
 
     if (activeRoute.path === "/") return <OrdersPage navigate={navigatePath} />;
+    if (activeRoute.path === "/statistics") return <OrderSourceStatisticsPage />;
     if (activeRoute.path === "/inbox")
       return <InboxPage navigate={navigatePath} />;
     if (activeRoute.path === "/orders/archived") {

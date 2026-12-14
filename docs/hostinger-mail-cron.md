@@ -106,6 +106,11 @@ die serverseitige Runtime-Konfiguration der App:
 `HOSTINGER_MAIL_API_TOKEN` und `HOSTINGER_MAILBOX_RESOURCE_ID`.
 Optional: `MAIL_MAINTENANCE_LIMIT` (1–200, Default 25).
 
+Um 23:00 Uhr wird ausschließlich die Auftragsquellen-Statistik aktualisiert.
+Ihre Erstbefüllung und verpasste tägliche Läufe erfolgen auch im nächsten
+verfügbaren Maintenance-Slot; Mail- und Archivverarbeitung laufen dort
+unabhängig weiter, selbst wenn die Statistik fehlschlägt.
+
 Der Prozess muss dauerhaft laufen. Nach Neustarts setzt der Scheduler beim
 nächsten Zeitfenster fort; fällige Datensätze werden durch ihre
 `purgeAt`- bzw. `nextAttemptAt`-Bedingungen weiterhin erkannt. Hostingers

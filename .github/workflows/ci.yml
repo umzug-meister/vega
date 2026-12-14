@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       database:
-        image: mariadb:11.8.9
+        image: mariadb:11.8.10
         env:
           MARIADB_DATABASE: vega_test
           MARIADB_USER: vega_test

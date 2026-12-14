@@ -1,0 +1,154 @@
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import {
+  Alert, Box, Button, Chip, CircularProgress, FormControl,
+  FormLabel, Stack, Table, TableBody, TableCell,
+  TableContainer, TableHead, TableRow, TextField, Tooltip, Typography,
+} from "@mui/material";
+import { apiRequest } from "../api/api-request.js";
+import { AdminCard } from "../components/AdminCard.js";
+import { defaultRange, groupEntries, SOURCE_NAMES, type Bucket, type Entry, type Resolution } from "./statistics-data.js";
+
+interface Statistics {
+  today: string;
+  availableFrom: string;
+  firstRunAt: string | null;
+  lastSuccessfulAt: string | null;
+  lastScheduledDay: string | null;
+  expectedScheduledDay: string;
+  entries: Entry[];
+}
+
+// Reihenfolge wie SOURCE_NAMES: individuelle, schnell, check24, gemini, umzugruckzuck.de
+const colors = ["#F59E0B", "#16A34A", "#9333EA", "#DC2626", "#2563EB"];
+const formatDay = (day: string) => new Intl.DateTimeFormat("de-DE", { timeZone: "UTC", dateStyle: "short" }).format(new Date(`${day}T00:00:00Z`));
+const period = (bucket: Bucket) => bucket.start === bucket.end ? formatDay(bucket.start) : `${formatDay(bucket.start)} - ${formatDay(bucket.end)}`;
+
+function BarChart({ buckets }: { buckets: Bucket[] }) {
+  const width = 900, height = 260, left = 42, right = 12, top = 14, bottom = 32;
+  const totals = buckets.map((bucket) => SOURCE_NAMES.reduce((sum, source) => sum + (bucket.counts[source] ?? 0), 0));
+  const maximum = Math.max(1, ...totals);
+  const y = (value: number) => height - bottom - value * (height - top - bottom) / maximum;
+  const slotWidth = (width - left - right) / Math.max(1, buckets.length);
+  const barWidth = Math.min(56, slotWidth * 0.68);
+  return (
+    <Box sx={{ width: "100%", overflowX: "auto" }}>
+      <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Gestapelte Balken der erfassten Root-Aufträge nach Quelle. Die Werte stehen auch in der Tabelle." style={{ width: "100%", minWidth: 480, display: "block" }}>
+        <line x1={left} x2={width - right} y1={y(0)} y2={y(0)} stroke="currentColor" />
+        <text x={left - 6} y={y(maximum) + 4} textAnchor="end" fontSize="12" fill="currentColor">{maximum}</text>
+        <text x={left - 6} y={y(0)} textAnchor="end" fontSize="12" fill="currentColor">0</text>
+        {buckets.map((bucket, index) => {
+          let cumulative = 0;
+          const barX = left + slotWidth * index + (slotWidth - barWidth) / 2;
+          const description = `${period(bucket)}: ${SOURCE_NAMES.map((source) => `${source}: ${bucket.counts[source] ?? 0}`).join(", ")}. Gesamt: ${totals[index] ?? 0}`;
+          return (
+            <Tooltip key={bucket.start} title={description}>
+              <g>
+                {SOURCE_NAMES.map((source, sourceIndex) => {
+                  const count = bucket.counts[source] ?? 0;
+                  const segmentY = y(cumulative + count);
+                  const segmentHeight = y(cumulative) - segmentY;
+                  cumulative += count;
+                  return count > 0
+                    ? <rect key={source} x={barX} y={segmentY} width={barWidth} height={segmentHeight} fill={colors[sourceIndex]} fillOpacity="0.88" />
+                    : null;
+                })}
+                <rect x={left + slotWidth * index} y={top} width={slotWidth} height={height - top - bottom} fill="transparent" />
+              </g>
+            </Tooltip>
+          );
+        })}
+        {buckets.length > 0 && <text x={left} y={height - 7} fontSize="12" fill="currentColor">{formatDay(buckets[0]!.start)}</text>}
+        {buckets.length > 1 && <text x={width - right} y={height - 7} textAnchor="end" fontSize="12" fill="currentColor">{formatDay(buckets[buckets.length - 1]!.end)}</text>}
+      </svg>
+      <Stack direction="row" spacing={2} useFlexGap sx={{ flexWrap: "wrap", mt: 1 }} aria-label="Legende der Quellen">
+        {SOURCE_NAMES.map((source, index) => (
+          <Stack key={source} direction="row" spacing={0.75} sx={{ alignItems: "center" }}>
+            <Box component="span" sx={{ width: 14, height: 14, borderRadius: 0.5, backgroundColor: colors[index], display: "inline-block" }} />
+            <Typography variant="body2">{source}</Typography>
+          </Stack>
+        ))}
+      </Stack>
+    </Box>
+  );
+}
+
+export function OrderSourceStatisticsPage() {
+  const [data, setData] = useState<Statistics | null>(null);
+  const [error, setError] = useState("");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [range, setRange] = useState({ from: "", to: "" });
+  const [resolution, setResolution] = useState<Resolution>("week");
+  useEffect(() => {
+    const controller = new AbortController();
+    void apiRequest<Statistics>("/api/admin/order-source-statistics", "GET", undefined, { signal: controller.signal })
+      .then((result) => {
+        setData(result);
+        const initialRange = defaultRange(result.today, result.availableFrom);
+        setFrom(initialRange.from); setTo(initialRange.to); setRange(initialRange);
+      })
+      .catch((cause: unknown) => { if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : "Die Statistik konnte nicht geladen werden."); });
+    return () => controller.abort();
+  }, []);
+  const buckets = useMemo(() => data && range.from && range.to ? groupEntries(data.entries, range.from, range.to, resolution) : [], [data, range, resolution]);
+  function applyRange(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!data || !from || !to || from < data.availableFrom || to > data.today || from > to) {
+      setError("Bitte einen gültigen Zeitraum innerhalb der verfügbaren 24 Monate wählen.");
+      return;
+    }
+    setError("");
+    setRange({ from, to });
+  }
+  if (!data) return error ? <Alert severity="error">{error}</Alert> : <CircularProgress aria-label="Statistik wird geladen" />;
+  const last = data.lastSuccessfulAt ? new Date(data.lastSuccessfulAt) : null;
+  const lastDay = last ? new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit" }).format(last) : null;
+  return (
+    <Stack spacing={2}>
+      <Typography variant="h5" component="h1">Auftragsquellen</Typography>
+      {last ? <Typography>Letzter erfolgreicher Lauf: {new Intl.DateTimeFormat("de-DE", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Berlin" }).format(last)} Uhr (Europe/Berlin). Tage ab {formatDay(lastDay!)} sind vorläufig.</Typography> : <Alert severity="warning">Die Statistik wurde noch nicht erstmals berechnet.</Alert>}
+      {data.firstRunAt && <Typography variant="body2">Statistik erfasst seit {new Intl.DateTimeFormat("de-DE", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Berlin" }).format(new Date(data.firstRunAt))} Uhr.</Typography>}
+      {data.lastScheduledDay && data.lastScheduledDay < data.expectedScheduledDay && <Alert severity="warning">Der geplante Lauf ist überfällig. Der angezeigte Datenstand wird beim nächsten verfügbaren Scheduler-Termin aktualisiert.</Alert>}
+      {error && <Alert severity="error">{error}</Alert>}
+      <AdminCard>
+        <Box component="form" onSubmit={applyRange}>
+          <Stack direction={{ xs: "column", sm: "row" }} spacing={2} sx={{ alignItems: { sm: "center" } }}>
+            <TextField label="Von" type="date" value={from} onChange={(event) => setFrom(event.target.value)} required slotProps={{ inputLabel: { shrink: true }, htmlInput: { min: data.availableFrom, max: data.today } }} />
+            <TextField label="Bis" type="date" value={to} onChange={(event) => setTo(event.target.value)} required slotProps={{ inputLabel: { shrink: true }, htmlInput: { min: data.availableFrom, max: data.today } }} />
+            <Button type="submit" variant="contained">Zeitraum anzeigen</Button>
+          </Stack>
+        </Box>
+        <FormControl sx={{ mt: 2 }}>
+          <FormLabel id="statistics-resolution">Gruppierung</FormLabel>
+          <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: "wrap", mt: 1 }} role="group" aria-labelledby="statistics-resolution">
+            {([["day", "Tag"], ["week", "Woche"], ["month", "Monat"]] as const).map(([value, label]) => (
+              <Chip
+                key={value}
+                label={label}
+                clickable
+                aria-pressed={resolution === value}
+                color={resolution === value ? "primary" : "default"}
+                variant={resolution === value ? "filled" : "outlined"}
+                onClick={() => setResolution(value)}
+              />
+            ))}
+          </Stack>
+        </FormControl>
+      </AdminCard>
+      {last && <AdminCard>
+        <Typography variant="h6" component="h2">Erfasste Aufträge nach Quelle</Typography>
+        <BarChart buckets={buckets} />
+        <Box component="details" sx={{ mt: 2 }}>
+          <summary>Werte als Tabelle anzeigen</summary>
+          <TableContainer>
+            <Table size="small">
+              <caption>Erfasste Aufträge nach Zeitraum und Quelle</caption>
+              <TableHead><TableRow><TableCell component="th" scope="col">Zeitraum</TableCell>{SOURCE_NAMES.map((source) => <TableCell key={source} component="th" scope="col">{source}</TableCell>)}<TableCell component="th" scope="col">Gesamt</TableCell></TableRow></TableHead>
+              <TableBody>{buckets.map((bucket) => <TableRow key={bucket.start}><TableCell component="th" scope="row">{period(bucket)}{lastDay && bucket.end >= lastDay ? " (vorläufig)" : ""}</TableCell>{SOURCE_NAMES.map((source) => <TableCell key={source}>{bucket.counts[source] ?? 0}</TableCell>)}<TableCell>{SOURCE_NAMES.reduce((sum, source) => sum + (bucket.counts[source] ?? 0), 0)}</TableCell></TableRow>)}</TableBody>
+            </Table>
+          </TableContainer>
+        </Box>
+      </AdminCard>}
+    </Stack>
+  );
+}

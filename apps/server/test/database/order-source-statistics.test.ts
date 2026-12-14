@@ -1,0 +1,95 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import test, { after } from "node:test";
+
+const testUrl = process.env.TEST_DATABASE_URL;
+if (!testUrl || !/^\/[a-zA-Z0-9_]+_test$/u.test(new URL(testUrl).pathname))
+  throw new Error("TEST_DATABASE_URL must select a separate database ending in _test.");
+process.env.DATABASE_URL = testUrl;
+const { prisma } = await import("../../src/prisma.js");
+const { collectOrderSourceStatistics, readOrderSourceStatistics } =
+  await import("../../src/maintenance/order-source-statistics.js");
+after(() => prisma.$disconnect());
+
+test("statistics captures proven roots once, survives purge and excludes orphaned copies", async () => {
+  const ids = [randomUUID(), randomUUID(), randomUUID(), randomUUID(), randomUUID(), randomUUID()] as const;
+  const base = {
+    customerName: "Test", customerPhone: "0", data: {},
+    createdAt: new Date("2026-12-10T12:00:00Z"),
+  };
+  try {
+    await prisma.order.create({ data: {
+      ...base, id: ids[0]!, orderNumber: 1900000001, source: "gemini", statisticsIsRoot: true,
+    } });
+    await prisma.order.create({ data: {
+      ...base, id: ids[1]!, orderNumber: 1900000002, source: "schnell",
+      activities: { create: { id: randomUUID(), action: "CREATED_PUBLIC", actorName: "-" } },
+    } });
+    await prisma.order.create({ data: {
+      ...base, id: ids[2]!, orderNumber: 1900000003, source: "gemini",
+      statisticsIsRoot: false, originOrderId: ids[0],
+      activities: { create: { id: randomUUID(), action: "COPIED", actorName: "-" } },
+    } });
+    await prisma.order.create({ data: {
+      ...base, id: ids[3]!, orderNumber: 1900000004, source: "gemini",
+      activities: { create: { id: randomUUID(), action: "COPIED", actorName: "-" } },
+    } });
+    await prisma.order.create({ data: {
+      ...base, id: ids[4]!, orderNumber: 1900000005, source: "gemini",
+    } });
+
+    const first = new Date("2026-12-10T22:00:00Z");
+    const updatedAt = (await prisma.order.findUniqueOrThrow({ where: { id: ids[1] } })).updatedAt;
+    assert.equal(await collectOrderSourceStatistics(first), true);
+    assert.deepEqual((await prisma.order.findUniqueOrThrow({ where: { id: ids[1] } })).updatedAt, updatedAt);
+    assert.equal(await collectOrderSourceStatistics(first), false);
+    let result = await readOrderSourceStatistics(first);
+    assert.deepEqual(result.entries.map(({ day, source, count }) => ({ day, source, count })), [
+      { day: "2026-12-10", source: "gemini", count: 1 },
+      { day: "2026-12-10", source: "schnell", count: 1 },
+    ]);
+
+    await prisma.order.update({ where: { id: ids[1] }, data: { source: "check24" } });
+    await prisma.order.delete({ where: { id: ids[0] } });
+    assert.equal((await prisma.order.findUniqueOrThrow({ where: { id: ids[2] } })).originOrderId, null);
+    await prisma.order.create({ data: {
+      ...base, id: ids[5]!, orderNumber: 1900000006, source: "check24",
+      statisticsIsRoot: true, createdAt: new Date("2026-12-10T22:30:00Z"),
+    } });
+    const next = new Date("2026-12-11T22:00:00Z");
+    assert.equal(await collectOrderSourceStatistics(next), true);
+    result = await readOrderSourceStatistics(next);
+    assert.equal(result.entries.find((row) => row.source === "gemini")?.count, 1);
+    assert.equal(result.entries.find((row) => row.source === "schnell")?.count, 1);
+    assert.equal(result.entries.find((row) => row.source === "check24")?.count, 1);
+    assert.equal(result.entries.reduce((sum, row) => sum + row.count, 0), 3);
+
+    await collectOrderSourceStatistics(new Date("2029-01-01T22:00:00Z"));
+    assert.equal(await prisma.orderSourceDaily.count(), 0);
+  } finally {
+    await prisma.order.deleteMany({ where: { id: { in: [...ids] } } });
+    await prisma.orderSourceDaily.deleteMany();
+    await prisma.orderSourceStatisticsState.update({
+      where: { id: 1 },
+      data: { firstRunAt: null, lastSuccessfulAt: null, lastScheduledDay: null },
+    });
+
+  }
+});
+
+test("daily aggregates expire at the 24-month anniversary", async () => {
+  try {
+    await prisma.orderSourceDaily.createMany({ data: [
+      { day: "2024-12-10", source: "gemini", count: 1 },
+      { day: "2024-12-11", source: "gemini", count: 1 },
+    ] });
+    await collectOrderSourceStatistics(new Date("2026-12-10T22:00:00Z"));
+    assert.deepEqual((await prisma.orderSourceDaily.findMany()).map((row) => row.day), ["2024-12-11"]);
+  } finally {
+    await prisma.orderSourceDaily.deleteMany();
+    await prisma.orderSourceStatisticsState.update({
+      where: { id: 1 },
+      data: { firstRunAt: null, lastSuccessfulAt: null, lastScheduledDay: null },
+    });
+  }
+});

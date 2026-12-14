@@ -127,6 +127,9 @@ model Order {
   /// INBOX UID and Message-ID of the mail this order was created from; no mail content is stored.
   sourceMailUid   Int?
   sourceMessageId String?              @db.VarChar(998)
+  /// Null for orders created before the distinction was recorded.
+  statisticsIsRoot Boolean?
+  statisticsCaptured Boolean @default(false)
   originOrderId   String?
   originOrder     Order?               @relation("OrderCopies", fields: [originOrderId], references: [id], onDelete: SetNull)
   copies          Order[]              @relation("OrderCopies")
@@ -415,6 +418,24 @@ model MaintenanceSlot {
 
   @@id([slot])
   @@map("maintenanceSlot")
+}
+
+model OrderSourceDaily {
+  day    String @db.VarChar(10)
+  source String @db.VarChar(32)
+  count  Int
+
+  @@id([day, source])
+  @@map("orderSourceDaily")
+}
+
+model OrderSourceStatisticsState {
+  id               Int       @id
+  firstRunAt       DateTime?
+  lastSuccessfulAt DateTime?
+  lastScheduledDay String?   @db.VarChar(10)
+
+  @@map("orderSourceStatisticsState")
 }
 
 model CatalogCategory {

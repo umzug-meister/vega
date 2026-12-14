@@ -43,6 +43,7 @@ import { activeCustomerFormVersion, customerFormEntry } from "./maintenance/cust
 import { createRouteRouter } from "./maps/route-routes.js";
 import { createAdminPlacesRouter } from "./maps/admin-places-routes.js";
 import { createStaffRouter } from "./staff/staff-routes.js";
+import { readOrderSourceStatistics } from "./maintenance/order-source-statistics.js";
 import {
   loadSignature,
   validateSignatureColor,
@@ -307,6 +308,14 @@ export function createApp(
   );
   app.use("/api/admin/places", createAdminPlacesRouter(config));
   app.use("/api/admin/routes", createRouteRouter(config));
+  app.get("/api/admin/order-source-statistics", async (_req, res, next) => {
+    try {
+      res.setHeader("Cache-Control", "no-store");
+      res.json({ data: await readOrderSourceStatistics() });
+    } catch (error) {
+      next(error);
+    }
+  });
   app.get("/api/admin/orders/:orderNumber/images", async (req, res, next) => {
     try {
       const orderNumber = Number(req.params.orderNumber);
@@ -609,7 +618,7 @@ import(${JSON.stringify(asset)}).catch(() => { root.textContent = "Das Umzugsfor
     res.sendFile(`${adminBuild}/index.html`);
   });
   app.get(
-    ["/forgot-password", "/reset-password", "/maintenance"],
+    ["/forgot-password", "/reset-password", "/maintenance", "/statistics"],
     assetRateLimit,
     (_req, res, next) => {
       if (!existsSync(`${adminBuild}/index.html`)) return next();

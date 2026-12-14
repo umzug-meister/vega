@@ -81,12 +81,40 @@ test("scheduled maintenance runs only in the process that claims the slot", asyn
   const run = async () => { runs += 1; return true; };
   const log = (event: string, fields: CronLogFields = {}) => logs.push({ event, fields });
 
-  assert.equal(await runScheduledMaintenanceCron(slot, log, async () => true, run), true);
+  assert.equal(await runScheduledMaintenanceCron(slot, log, async () => true, run, async () => false), true);
   assert.equal(runs, 1);
   assert.equal(logs.length, 0);
 
-  assert.equal(await runScheduledMaintenanceCron(slot, log, async () => false, run), true);
+  assert.equal(await runScheduledMaintenanceCron(slot, log, async () => false, run, async () => false), true);
   assert.equal(runs, 1);
   assert.deepEqual(logs.map((entry) => entry.event), ["cron-slot-claimed-elsewhere"]);
   assert.equal(logs[0]?.fields.slot, slot.toISOString());
+});
+
+test("23:00 statistics runs without mail and archive; failures do not block maintenance", async () => {
+  const { runScheduledMaintenanceCron } = await import("../src/cron-job.js");
+  let maintenance = 0;
+  const logs: string[] = [];
+  const run = async () => { maintenance++; return true; };
+  const log = (event: string) => { logs.push(event); };
+  assert.equal(await runScheduledMaintenanceCron(
+    new Date("2026-12-03T22:00:00Z"), log, async () => true, run, async () => true,
+  ), true);
+  assert.equal(maintenance, 0);
+  assert.equal(await runScheduledMaintenanceCron(
+    new Date("2026-12-04T04:00:00Z"), log, async () => true, run, async () => { throw new Error("failure"); },
+  ), false);
+  assert.equal(maintenance, 1);
+  assert.ok(logs.includes("order-source-statistics-failed"));
+});
+
+test("a delayed scheduler collects up to the actual execution time", async () => {
+  const { runScheduledMaintenanceCron } = await import("../src/cron-job.js");
+  const before = Date.now();
+  let capturedAt = 0;
+  await runScheduledMaintenanceCron(
+    new Date("2026-01-01T22:00:00Z"), () => undefined, async () => true,
+    async () => true, async (now) => { capturedAt = now.getTime(); return true; },
+  );
+  assert.ok(capturedAt >= before);
 });

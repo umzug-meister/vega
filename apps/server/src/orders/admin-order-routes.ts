@@ -305,6 +305,7 @@ export function createAdminOrderRouter(
               source: source.source,
               data: JSON.parse(JSON.stringify(input)) as Prisma.InputJsonValue,
               edited: true,
+              statisticsIsRoot: false,
               originOrderId: source.originOrderId ?? source.id,
               ...orderRelationCreates(input),
             },
