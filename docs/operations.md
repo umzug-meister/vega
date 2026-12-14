@@ -200,8 +200,7 @@ Credential-Übertragung und End-to-End-Upload bleiben separat nachzuweisen.
 
 ## Datenbank
 
-Lokal läuft **MariaDB 11.8.9** per Docker Compose auf `127.0.0.1:3307`, passend
-zur Hostinger-Zieldatenbank. Dort meldete `SELECT VERSION();` am 2026-10-19
+Lokal läuft **MariaDB 11.8.10** per Docker Compose auf `127.0.0.1:3307`. Dort meldete `SELECT VERSION();` am 2026-10-19
 `11.8.9-MariaDB-log`. Hostinger nennt MariaDB ohne feste Version
 ([Hostinger-Support](https://www.hostinger.com/support/1583226-which-database-management-system-is-used-at-hostinger/));
 vor jedem Deployment die Version erneut mit `SELECT VERSION();` prüfen.
@@ -329,7 +328,7 @@ PDF-Tests sichern vollständige Inhalte und Seitenbegrenzungen statt exakter
 Zeichenkoordinaten oder Zeichenstrom-Hashes; die globale Vorgabe kompakter
 Admin-Eingabefelder bleibt separat abgesichert.
 
-CI (`.github/workflows/ci.yml`) nutzt Node 24 und MariaDB 11.8.9. Nach dem Build
+CI (`.github/workflows/ci.yml`) nutzt Node 24 und MariaDB 11.8.10. Nach dem Build
 laufen Lint, reguläre Tests, Deployment-Test und Datenbankprüfungen parallel.
 Im Datenbankzweig folgen Migrationen, Drift-Prüfung und Datenbanktests
 aufeinander; der Build führt selbst keine Migration aus.

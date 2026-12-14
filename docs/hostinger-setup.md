@@ -48,7 +48,7 @@ keine Produktionskonfiguration.
    ```
 
    Die Zieldatenbank meldet `11.8.9-MariaDB-log`; lokal und in CI wird MariaDB
-   11.8.9 getestet. Bei abweichender Version vor dem Rollout die Kompatibilität
+   11.8.10 getestet. Bei abweichender Version vor dem Rollout die Kompatibilität
    prüfen.
 
 Die URL wird als `DATABASE_URL` gesetzt:
