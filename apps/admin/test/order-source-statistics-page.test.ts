@@ -21,6 +21,7 @@ test("statistics defaults to the last 7 days, shows stacked bars without source 
       { day: "2026-12-10", source: "Moebelliste", count: 10 },
       { day: "2026-12-10", source: "Unbekannt/Sonstige", count: 10 },
     ],
+    engagement: [],
   } }));
   const view = await mount(React.createElement(OrderSourceStatisticsPage));
   context.after(() => view.cleanup());
@@ -58,6 +59,7 @@ test("the custom period option reveals date fields and applies the chosen range"
       { day: "2026-12-10", source: "schnell", count: 2 },
       { day: "2026-12-11", source: "schnell", count: 3 },
     ],
+    engagement: [],
   } }));
   const view = await mount(React.createElement(OrderSourceStatisticsPage));
   context.after(() => view.cleanup());
@@ -105,11 +107,30 @@ test("the chart does not present zero counts before the first successful run", a
   context.mock.method(globalThis, "fetch", async () => Response.json({ data: {
     today: "2026-12-12", availableFrom: "2024-12-12",
     firstRunAt: null, lastSuccessfulAt: null, lastScheduledDay: null,
-    expectedScheduledDay: "2026-12-11", entries: [],
+    expectedScheduledDay: "2026-12-11", entries: [], engagement: [],
   } }));
   const view = await mount(React.createElement(OrderSourceStatisticsPage));
   context.after(() => view.cleanup());
   await view.flush();
   assert.ok(view.container.textContent?.includes("noch nicht erstmals berechnet"));
   assert.equal(view.container.querySelector("table"), null);
+});
+
+test("engagement sections count root orders with pictures and filled furniture lists", async (context) => {
+  context.mock.method(globalThis, "fetch", async () => Response.json({ data: {
+    today: "2026-12-12", availableFrom: "2024-12-12",
+    firstRunAt: "2026-12-10T22:00:00Z", lastSuccessfulAt: "2026-12-11T22:00:00Z",
+    lastScheduledDay: "2026-12-11", expectedScheduledDay: "2026-12-11",
+    entries: [{ day: "2026-12-10", source: "individuelle", count: 1 }],
+    engagement: [
+      { day: "2026-12-10", metric: "pictures", count: 3 },
+      { day: "2026-12-10", metric: "furnitureList", count: 2 },
+    ],
+  } }));
+  const view = await mount(React.createElement(OrderSourceStatisticsPage));
+  context.after(() => view.cleanup());
+  await view.flush();
+  assert.ok(view.container.textContent?.includes("Anfragen mit Bildern"));
+  assert.ok(view.container.textContent?.includes("Ausgefüllte Möbellisten"));
+  assert.equal(view.container.textContent?.includes("Gesamt im gewählten Zeitraum"), false);
 });

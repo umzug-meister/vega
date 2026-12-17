@@ -45,6 +45,54 @@ export function statisticsSource(source: string): string {
   return sources.has(source) ? source : "Unbekannt/Sonstige";
 }
 
+export const ENGAGEMENT_PICTURES = "pictures";
+export const ENGAGEMENT_FURNITURE_LIST = "furnitureList";
+
+interface EngagementCandidate {
+  createdAt: Date;
+  images: ReadonlyArray<{ id: string }>;
+  positions: ReadonlyArray<{ id: string }>;
+}
+
+function engagementMetrics(order: EngagementCandidate): string[] {
+  const metrics: string[] = [];
+  if (order.images.length > 0) metrics.push(ENGAGEMENT_PICTURES);
+  if (order.positions.length > 0) metrics.push(ENGAGEMENT_FURNITURE_LIST);
+  return metrics;
+}
+
+function collectEngagementRollups(
+  orders: ReadonlyArray<EngagementCandidate>,
+  start: string,
+  today: string,
+): Map<string, { day: string; metric: string; count: number }> {
+  const engagements = new Map<string, { day: string; metric: string; count: number }>();
+  for (const order of orders) {
+    const day = berlinDay(order.createdAt);
+    if (day < start || day > today) continue;
+    for (const metric of engagementMetrics(order)) {
+      const key = `${day}|${metric}`;
+      const entry = engagements.get(key);
+      if (entry) entry.count++;
+      else engagements.set(key, { day, metric, count: 1 });
+    }
+  }
+  return engagements;
+}
+
+async function upsertEngagementRollups(
+  tx: Prisma.TransactionClient,
+  engagements: Map<string, { day: string; metric: string; count: number }>,
+): Promise<void> {
+  for (const item of engagements.values()) {
+    await tx.orderEngagementDaily.upsert({
+      where: { day_metric: { day: item.day, metric: item.metric } },
+      create: item,
+      update: { count: { increment: item.count } },
+    });
+  }
+}
+
 export async function collectOrderSourceStatistics(now = new Date()): Promise<boolean> {
   const today = berlinDay(now);
   const start = retentionStart(today);
@@ -54,6 +102,23 @@ export async function collectOrderSourceStatistics(now = new Date()): Promise<bo
     const state = await tx.orderSourceStatisticsState.findUniqueOrThrow({ where: { id: 1 } });
     if (state.lastSuccessfulAt && state.lastScheduledDay && state.lastScheduledDay >= due)
       return false;
+
+    // Orders captured before the engagement rollup existed were marked captured
+    // without engagement rows. Backfill them once so historical days are complete.
+    if (!state.engagementBackfilledAt) {
+      const previouslyCaptured = await tx.order.findMany({
+        where: {
+          statisticsCaptured: true,
+          createdAt: { gte: new Date(`${addDays(start, -1)}T00:00:00.000Z`), lte: now },
+        },
+        select: {
+          createdAt: true,
+          images: { take: 1, select: { id: true } },
+          positions: { where: { kind: "FURNITURE" }, take: 1, select: { id: true } },
+        },
+      });
+      await upsertEngagementRollups(tx, collectEngagementRollups(previouslyCaptured, start, today));
+    }
 
     const candidates = await tx.order.findMany({
       where: {
@@ -71,7 +136,13 @@ export async function collectOrderSourceStatistics(now = new Date()): Promise<bo
           },
         ],
       },
-      select: { id: true, source: true, createdAt: true },
+      select: {
+        id: true,
+        source: true,
+        createdAt: true,
+        images: { take: 1, select: { id: true } },
+        positions: { where: { kind: "FURNITURE" }, take: 1, select: { id: true } },
+      },
     });
 
     const counts = new Map<string, { day: string; source: string; count: number }>();
@@ -94,6 +165,7 @@ export async function collectOrderSourceStatistics(now = new Date()): Promise<bo
         update: { count: { increment: item.count } },
       });
     }
+    await upsertEngagementRollups(tx, collectEngagementRollups(candidates, start, today));
     for (let offset = 0; offset < ids.length; offset += 500) {
       const batch = ids.slice(offset, offset + 500);
       // MariaDB's ON UPDATE would otherwise change the order's visible edit date.
@@ -101,12 +173,14 @@ export async function collectOrderSourceStatistics(now = new Date()): Promise<bo
         WHERE id IN (${Prisma.join(batch)}) AND statisticsCaptured = false`;
     }
     await tx.orderSourceDaily.deleteMany({ where: { day: { lt: start } } });
+    await tx.orderEngagementDaily.deleteMany({ where: { day: { lt: start } } });
     await tx.orderSourceStatisticsState.update({
       where: { id: 1 },
       data: {
         firstRunAt: state.firstRunAt ?? now,
         lastSuccessfulAt: now,
         lastScheduledDay: due,
+        engagementBackfilledAt: state.engagementBackfilledAt ?? now,
       },
     });
     return true;
@@ -116,12 +190,16 @@ export async function collectOrderSourceStatistics(now = new Date()): Promise<bo
 export async function readOrderSourceStatistics(now = new Date()) {
   const today = berlinDay(now);
   const start = retentionStart(today);
-  const [state, entries] = await prisma.$transaction([
+  const [state, entries, engagement] = await prisma.$transaction([
     prisma.orderSourceStatisticsState.findUniqueOrThrow({ where: { id: 1 } }),
     prisma.orderSourceDaily.findMany({
       where: { day: { gte: start, lte: today } },
       orderBy: [{ day: "asc" }, { source: "asc" }],
     }),
+    prisma.orderEngagementDaily.findMany({
+      where: { day: { gte: start, lte: today } },
+      orderBy: [{ day: "asc" }, { metric: "asc" }],
+    }),
   ]);
-  return { today, availableFrom: start, expectedScheduledDay: scheduledDay(now), ...state, entries };
+  return { today, availableFrom: start, expectedScheduledDay: scheduledDay(now), ...state, entries, engagement };
 }

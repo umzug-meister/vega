@@ -430,12 +430,23 @@ model OrderSourceDaily {
 }
 
 model OrderSourceStatisticsState {
-  id               Int       @id
-  firstRunAt       DateTime?
-  lastSuccessfulAt DateTime?
-  lastScheduledDay String?   @db.VarChar(10)
+  id                    Int       @id
+  firstRunAt            DateTime?
+  lastSuccessfulAt      DateTime?
+  lastScheduledDay      String?   @db.VarChar(10)
+  /// Set once the engagement rollup has backfilled orders captured before it existed.
+  engagementBackfilledAt DateTime?
 
   @@map("orderSourceStatisticsState")
+}
+
+model OrderEngagementDaily {
+  day    String @db.VarChar(10)
+  metric String @db.VarChar(32)
+  count  Int
+
+  @@id([day, metric])
+  @@map("orderEngagementDaily")
 }
 
 model CatalogCategory {

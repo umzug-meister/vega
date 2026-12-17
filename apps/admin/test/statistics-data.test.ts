@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { groupEntries, presetRange } from "../src/statistics/statistics-data.js";
+import { groupEngagement, groupEntries, presetRange } from "../src/statistics/statistics-data.js";
 
 test("weeks start on Monday and partial weeks count only selected days", () => {
   const rows = groupEntries([
@@ -38,6 +38,17 @@ test("only the five shown categories count and umzugruckzuck.de variants are sum
   assert.deepEqual(rows, [{
     start: "2026-12-10", end: "2026-12-10",
     counts: { individuelle: 1, schnell: 2, check24: 3, gemini: 4, "umzugruckzuck.de": 18 },
+  }]);
+});
+
+test("engagement groups pictures and furniture lists per period and ignores unknown metrics", () => {
+  assert.deepEqual(groupEngagement([
+    { day: "2026-12-10", metric: "pictures", count: 3 },
+    { day: "2026-12-10", metric: "furnitureList", count: 2 },
+    { day: "2026-12-10", metric: "unknown", count: 9 },
+  ], "2026-12-10", "2026-12-10", "day"), [{
+    start: "2026-12-10", end: "2026-12-10",
+    counts: { pictures: 3, furnitureList: 2 },
   }]);
 });
 
