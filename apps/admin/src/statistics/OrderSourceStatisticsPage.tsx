@@ -8,7 +8,7 @@ import {
 import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
 import { apiRequest } from "../api/api-request.js";
 import { AdminCard } from "../components/AdminCard.js";
-import { groupEntries, PERIOD_PRESETS, presetRange, SOURCE_NAMES, type Bucket, type Entry, type PeriodPreset, type Resolution } from "./statistics-data.js";
+import { groupEngagement, groupEntries, PERIOD_PRESETS, presetRange, SOURCE_NAMES, type Bucket, type EngagementEntry, type Entry, type MetricName, type PeriodPreset, type Resolution } from "./statistics-data.js";
 
 interface Statistics {
   today: string;
@@ -18,6 +18,7 @@ interface Statistics {
   lastScheduledDay: string | null;
   expectedScheduledDay: string;
   entries: Entry[];
+  engagement: EngagementEntry[];
 }
 
 // Reihenfolge wie SOURCE_NAMES: individuelle, schnell, check24, gemini, umzugruckzuck.de
@@ -74,6 +75,58 @@ function BarChart({ buckets }: { buckets: Bucket[] }) {
   );
 }
 
+function EngagementSection({ title, description, buckets, metric, color, lastDay }: {
+  title: string;
+  description: string;
+  buckets: Bucket[];
+  metric: MetricName;
+  color: string;
+  lastDay: string | null;
+}) {
+  const width = 900, height = 220, left = 42, right = 12, top = 14, bottom = 32;
+  const values = buckets.map((bucket) => bucket.counts[metric] ?? 0);
+  const maximum = Math.max(1, ...values);
+  const y = (value: number) => height - bottom - value * (height - top - bottom) / maximum;
+  const slotWidth = (width - left - right) / Math.max(1, buckets.length);
+  const barWidth = Math.min(56, slotWidth * 0.68);
+  return (
+    <Box>
+      <Box sx={{ width: "100%", overflowX: "auto" }}>
+        <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={description} style={{ width: "100%", minWidth: 480, display: "block" }}>
+          <line x1={left} x2={width - right} y1={y(0)} y2={y(0)} stroke="currentColor" />
+          <text x={left - 6} y={y(maximum) + 4} textAnchor="end" fontSize="12" fill="currentColor">{maximum}</text>
+          <text x={left - 6} y={y(0)} textAnchor="end" fontSize="12" fill="currentColor">0</text>
+          {buckets.map((bucket, index) => {
+            const count = bucket.counts[metric] ?? 0;
+            const barX = left + slotWidth * index + (slotWidth - barWidth) / 2;
+            return count > 0
+              ? (
+                <Tooltip key={bucket.start} title={`${period(bucket)}: ${count}`}>
+                  <g>
+                    <rect x={barX} y={y(count)} width={barWidth} height={y(0) - y(count)} fill={color} fillOpacity="0.88" />
+                  </g>
+                </Tooltip>
+              )
+              : null;
+          })}
+          {buckets.length > 0 && <text x={left} y={height - 7} fontSize="12" fill="currentColor">{formatDay(buckets[0]!.start)}</text>}
+          {buckets.length > 1 && <text x={width - right} y={height - 7} textAnchor="end" fontSize="12" fill="currentColor">{formatDay(buckets[buckets.length - 1]!.end)}</text>}
+        </svg>
+      </Box>
+      <Box component="details" sx={{ mt: 2 }}>
+        <summary>Werte als Tabelle anzeigen</summary>
+        <TableContainer>
+          <Table size="small">
+            <caption>{title}</caption>
+            <TableHead><TableRow><TableCell component="th" scope="col">Zeitraum</TableCell><TableCell component="th" scope="col">{title}</TableCell></TableRow></TableHead>
+            <TableBody>{buckets.map((bucket) => <TableRow key={bucket.start}><TableCell component="th" scope="row">{period(bucket)}{lastDay && bucket.end >= lastDay ? " (vorläufig)" : ""}</TableCell><TableCell>{bucket.counts[metric] ?? 0}</TableCell></TableRow>)}</TableBody>
+          </Table>
+        </TableContainer>
+      </Box>
+    </Box>
+  );
+}
+
 export function OrderSourceStatisticsPage() {
   const [data, setData] = useState<Statistics | null>(null);
   const [error, setError] = useState("");
@@ -106,6 +159,7 @@ export function OrderSourceStatisticsPage() {
   }, []);
   const range = useMemo(() => data ? preset === "custom" ? customRange : presetRange(preset, data.today, data.availableFrom) : { from: "", to: "" }, [data, preset, customRange]);
   const buckets = useMemo(() => data && range.from && range.to ? groupEntries(data.entries, range.from, range.to, resolution) : [], [data, range, resolution]);
+  const engagementBuckets = useMemo(() => data && range.from && range.to ? groupEngagement(data.engagement, range.from, range.to, resolution) : [], [data, range, resolution]);
   const fieldWidth = periodWidth === undefined ? undefined : (periodWidth - 16) / 2;
   function selectPreset(next: PeriodPreset) {
     if (!data) return;
@@ -128,7 +182,7 @@ export function OrderSourceStatisticsPage() {
   const lastDay = last ? new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin", year: "numeric", month: "2-digit", day: "2-digit" }).format(last) : null;
   return (
     <Stack spacing={2}>
-      <Typography variant="h5" component="h1">Auftragsquellen</Typography>
+      <Typography variant="h5" component="h1">Statistik</Typography>
       {last ? <Typography>Letzter erfolgreicher Lauf: {new Intl.DateTimeFormat("de-DE", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Berlin" }).format(last)} Uhr (Europe/Berlin). Tage ab {formatDay(lastDay!)} sind vorläufig.</Typography> : <Alert severity="warning">Die Statistik wurde noch nicht erstmals berechnet.</Alert>}
       {data.firstRunAt && <Typography variant="body2">Statistik erfasst seit {new Intl.DateTimeFormat("de-DE", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Berlin" }).format(new Date(data.firstRunAt))} Uhr.</Typography>}
       {data.lastScheduledDay && data.lastScheduledDay < data.expectedScheduledDay && <Alert severity="warning">Der geplante Lauf ist überfällig. Der angezeigte Datenstand wird beim nächsten verfügbaren Scheduler-Termin aktualisiert.</Alert>}
@@ -194,6 +248,28 @@ export function OrderSourceStatisticsPage() {
             </Table>
           </TableContainer>
         </Box>
+      </AdminCard>}
+      {last && <AdminCard>
+        <Typography variant="h6" component="h2">Anfragen mit Bildern</Typography>
+        <EngagementSection
+          title="Anfragen mit Bildern"
+          description="Anzahl der Root-Aufträge mit mindestens einem angehängten Bild."
+          buckets={engagementBuckets}
+          metric="pictures"
+          color="#0EA5E9"
+          lastDay={lastDay}
+        />
+      </AdminCard>}
+      {last && <AdminCard>
+        <Typography variant="h6" component="h2">Ausgefüllte Möbellisten</Typography>
+        <EngagementSection
+          title="Ausgefüllte Möbellisten"
+          description="Anzahl der Root-Aufträge mit mindestens einem Eintrag in der Möbelliste."
+          buckets={engagementBuckets}
+          metric="furnitureList"
+          color="#F97316"
+          lastDay={lastDay}
+        />
       </AdminCard>}
     </Stack>
   );
