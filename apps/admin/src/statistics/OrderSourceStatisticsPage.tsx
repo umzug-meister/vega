@@ -8,7 +8,7 @@ import {
 import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
 import { apiRequest } from "../api/api-request.js";
 import { AdminCard } from "../components/AdminCard.js";
-import { groupEngagement, groupEntries, PERIOD_PRESETS, presetRange, SOURCE_NAMES, type Bucket, type EngagementEntry, type Entry, type MetricName, type PeriodPreset, type Resolution } from "./statistics-data.js";
+import { engagementSeries, groupEntries, PERIOD_PRESETS, presetRange, SOURCE_NAMES, type Bucket, type EngagementEntry, type EngagementSeriesPoint, type Entry, type PeriodPreset, type Resolution } from "./statistics-data.js";
 
 interface Statistics {
   today: string;
@@ -24,7 +24,7 @@ interface Statistics {
 // Reihenfolge wie SOURCE_NAMES: individuelle, schnell, check24, gemini, umzugruckzuck.de
 const colors = ["#F59E0B", "#16A34A", "#9333EA", "#DC2626", "#2563EB"];
 const formatDay = (day: string) => new Intl.DateTimeFormat("de-DE", { timeZone: "UTC", dateStyle: "short" }).format(new Date(`${day}T00:00:00Z`));
-const period = (bucket: Bucket) => bucket.start === bucket.end ? formatDay(bucket.start) : `${formatDay(bucket.start)} - ${formatDay(bucket.end)}`;
+const period = (bucket: { start: string; end: string }) => bucket.start === bucket.end ? formatDay(bucket.start) : `${formatDay(bucket.start)} - ${formatDay(bucket.end)}`;
 
 function BarChart({ buckets }: { buckets: Bucket[] }) {
   const width = 900, height = 260, left = 42, right = 12, top = 14, bottom = 32;
@@ -75,51 +75,89 @@ function BarChart({ buckets }: { buckets: Bucket[] }) {
   );
 }
 
-function EngagementSection({ title, description, buckets, metric, color, lastDay }: {
+function EngagementSection({ title, description, points, withLabel, withoutLabel, color, lastDay }: {
   title: string;
   description: string;
-  buckets: Bucket[];
-  metric: MetricName;
+  points: EngagementSeriesPoint[];
+  withLabel: string;
+  withoutLabel: string;
   color: string;
   lastDay: string | null;
 }) {
-  const width = 900, height = 220, left = 42, right = 12, top = 14, bottom = 32;
-  const values = buckets.map((bucket) => bucket.counts[metric] ?? 0);
-  const maximum = Math.max(1, ...values);
+  const width = 900, height = 240, left = 42, right = 12, top = 14, bottom = 32;
+  const maximum = Math.max(1, ...points.map((point) => point.total));
   const y = (value: number) => height - bottom - value * (height - top - bottom) / maximum;
-  const slotWidth = (width - left - right) / Math.max(1, buckets.length);
-  const barWidth = Math.min(56, slotWidth * 0.68);
+  const baseline = height - bottom;
+  const slotWidth = (width - left - right) / Math.max(1, points.length);
+  const xs = points.map((_, index) => left + (index + 0.5) * slotWidth);
+  const valueYs = points.map((point) => y(point.value));
+  const totalYs = points.map((point) => y(point.total));
+  const withoutColor = "#CBD5E1";
+
+  function areaPath(ys: number[]): string {
+    if (ys.length === 0) return "";
+    const n = ys.length;
+    let d = `M ${xs[0]} ${baseline}`;
+    for (let i = 0; i < n; i++) d += ` L ${xs[i]} ${ys[i]}`;
+    d += ` L ${xs[n - 1]} ${baseline} Z`;
+    return d;
+  }
+  function bandPath(lower: number[], upper: number[]): string {
+    if (upper.length === 0) return "";
+    const n = upper.length;
+    let d = `M ${xs[0]} ${lower[0]}`;
+    for (let i = 0; i < n; i++) d += ` L ${xs[i]} ${upper[i]}`;
+    for (let i = n - 1; i >= 0; i--) d += ` L ${xs[i]} ${lower[i]}`;
+    d += " Z";
+    return d;
+  }
+
   return (
     <Box>
       <Box sx={{ width: "100%", overflowX: "auto" }}>
         <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={description} style={{ width: "100%", minWidth: 480, display: "block" }}>
-          <line x1={left} x2={width - right} y1={y(0)} y2={y(0)} stroke="currentColor" />
+          <line x1={left} x2={width - right} y1={baseline} y2={baseline} stroke="currentColor" />
           <text x={left - 6} y={y(maximum) + 4} textAnchor="end" fontSize="12" fill="currentColor">{maximum}</text>
-          <text x={left - 6} y={y(0)} textAnchor="end" fontSize="12" fill="currentColor">0</text>
-          {buckets.map((bucket, index) => {
-            const count = bucket.counts[metric] ?? 0;
-            const barX = left + slotWidth * index + (slotWidth - barWidth) / 2;
-            return count > 0
-              ? (
-                <Tooltip key={bucket.start} title={`${period(bucket)}: ${count}`}>
-                  <g>
-                    <rect x={barX} y={y(count)} width={barWidth} height={y(0) - y(count)} fill={color} fillOpacity="0.88" />
-                  </g>
-                </Tooltip>
-              )
-              : null;
-          })}
-          {buckets.length > 0 && <text x={left} y={height - 7} fontSize="12" fill="currentColor">{formatDay(buckets[0]!.start)}</text>}
-          {buckets.length > 1 && <text x={width - right} y={height - 7} textAnchor="end" fontSize="12" fill="currentColor">{formatDay(buckets[buckets.length - 1]!.end)}</text>}
+          <text x={left - 6} y={baseline} textAnchor="end" fontSize="12" fill="currentColor">0</text>
+          {points.length > 0 && (
+            <>
+              <path d={bandPath(valueYs, totalYs)} fill={withoutColor} fillOpacity="0.7" />
+              <path d={areaPath(valueYs)} fill={color} fillOpacity="0.85" />
+            </>
+          )}
+          {points.length > 0 && <text x={left} y={height - 7} fontSize="12" fill="currentColor">{formatDay(points[0]!.start)}</text>}
+          {points.length > 1 && <text x={width - right} y={height - 7} textAnchor="end" fontSize="12" fill="currentColor">{formatDay(points[points.length - 1]!.end)}</text>}
         </svg>
       </Box>
+      <Stack direction="row" spacing={2} useFlexGap sx={{ flexWrap: "wrap", mt: 1 }} aria-label={`Legende ${title}`}>
+        <Stack direction="row" spacing={0.75} sx={{ alignItems: "center" }}>
+          <Box component="span" sx={{ width: 14, height: 14, borderRadius: 0.5, backgroundColor: color, display: "inline-block" }} />
+          <Typography variant="body2">{withLabel}</Typography>
+        </Stack>
+        <Stack direction="row" spacing={0.75} sx={{ alignItems: "center" }}>
+          <Box component="span" sx={{ width: 14, height: 14, borderRadius: 0.5, backgroundColor: withoutColor, display: "inline-block" }} />
+          <Typography variant="body2">{withoutLabel}</Typography>
+        </Stack>
+      </Stack>
       <Box component="details" sx={{ mt: 2 }}>
         <summary>Werte als Tabelle anzeigen</summary>
         <TableContainer>
           <Table size="small">
             <caption>{title}</caption>
-            <TableHead><TableRow><TableCell component="th" scope="col">Zeitraum</TableCell><TableCell component="th" scope="col">{title}</TableCell></TableRow></TableHead>
-            <TableBody>{buckets.map((bucket) => <TableRow key={bucket.start}><TableCell component="th" scope="row">{period(bucket)}{lastDay && bucket.end >= lastDay ? " (vorläufig)" : ""}</TableCell><TableCell>{bucket.counts[metric] ?? 0}</TableCell></TableRow>)}</TableBody>
+            <TableHead><TableRow>
+              <TableCell component="th" scope="col">Zeitraum</TableCell>
+              <TableCell component="th" scope="col">Gesamt</TableCell>
+              <TableCell component="th" scope="col">{withLabel}</TableCell>
+              <TableCell component="th" scope="col">{withoutLabel}</TableCell>
+            </TableRow></TableHead>
+            <TableBody>{points.map((point) => (
+              <TableRow key={point.start}>
+                <TableCell component="th" scope="row">{period(point)}{lastDay && point.end >= lastDay ? " (vorläufig)" : ""}</TableCell>
+                <TableCell>{point.total}</TableCell>
+                <TableCell>{point.value}</TableCell>
+                <TableCell>{point.total - point.value}</TableCell>
+              </TableRow>
+            ))}</TableBody>
           </Table>
         </TableContainer>
       </Box>
@@ -159,7 +197,8 @@ export function OrderSourceStatisticsPage() {
   }, []);
   const range = useMemo(() => data ? preset === "custom" ? customRange : presetRange(preset, data.today, data.availableFrom) : { from: "", to: "" }, [data, preset, customRange]);
   const buckets = useMemo(() => data && range.from && range.to ? groupEntries(data.entries, range.from, range.to, resolution) : [], [data, range, resolution]);
-  const engagementBuckets = useMemo(() => data && range.from && range.to ? groupEngagement(data.engagement, range.from, range.to, resolution) : [], [data, range, resolution]);
+  const picturesSeries = useMemo(() => data && range.from && range.to ? engagementSeries(data.entries, data.engagement, range.from, range.to, resolution, "pictures") : [], [data, range, resolution]);
+  const furnitureSeries = useMemo(() => data && range.from && range.to ? engagementSeries(data.entries, data.engagement, range.from, range.to, resolution, "furnitureList") : [], [data, range, resolution]);
   const fieldWidth = periodWidth === undefined ? undefined : (periodWidth - 16) / 2;
   function selectPreset(next: PeriodPreset) {
     if (!data) return;
@@ -253,9 +292,10 @@ export function OrderSourceStatisticsPage() {
         <Typography variant="h6" component="h2">Anfragen mit Bildern</Typography>
         <EngagementSection
           title="Anfragen mit Bildern"
-          description="Anzahl der Root-Aufträge mit mindestens einem angehängten Bild."
-          buckets={engagementBuckets}
-          metric="pictures"
+          description="Anfragen mit Bildern im Verhältnis zur Gesamtzahl der Anfragen."
+          points={picturesSeries}
+          withLabel="Mit Bildern"
+          withoutLabel="Ohne Bilder"
           color="#0EA5E9"
           lastDay={lastDay}
         />
@@ -264,9 +304,10 @@ export function OrderSourceStatisticsPage() {
         <Typography variant="h6" component="h2">Ausgefüllte Möbellisten</Typography>
         <EngagementSection
           title="Ausgefüllte Möbellisten"
-          description="Anzahl der Root-Aufträge mit mindestens einem Eintrag in der Möbelliste."
-          buckets={engagementBuckets}
-          metric="furnitureList"
+          description="Ausgefüllte Möbellisten im Verhältnis zur Gesamtzahl der Anfragen."
+          points={furnitureSeries}
+          withLabel="Mit Möbelliste"
+          withoutLabel="Ohne Möbelliste"
           color="#F97316"
           lastDay={lastDay}
         />
