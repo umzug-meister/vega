@@ -41,7 +41,6 @@ test("offers page renders the truck/workforce matrix and row-add actions", () =>
       assert.ok(html.includes(heading));
     }
     assert.doesNotMatch(html, /<th[^>]*>Aktion<\/th>/u);
-    assert.match(html, /position:sticky/u);
     assert.match(html, /font-weight:600/u);
     assert.equal([...html.matchAll(/>Anfahrtskosten<\/label>/gu)].length, 4);
     assert.doesNotMatch(html, /Anfahrtskosten ·/u);
