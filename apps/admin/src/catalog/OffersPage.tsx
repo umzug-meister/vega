@@ -17,7 +17,6 @@ import {
   Typography,
 } from "@mui/material";
 import { AdminAlert as Alert } from "../components/AdminNotifications.js";
-import { HEADER_HEIGHT } from "../components/layout.js";
 import type {
   CatalogOfferDto,
   CatalogServiceRateDto,
@@ -388,18 +387,11 @@ export function OffersPage() {
       {truckRateMessage && <Alert severity="success">{truckRateMessage}</Alert>}
       {offerError && <Alert severity="error">{offerError}</Alert>}
       <Paper variant="outlined">
-        <Box sx={{ overflowX: { xs: "auto", md: "visible" } }}>
+        <Box sx={{ overflowX: "auto" }}>
           <Table
             size="small"
             sx={{
               minWidth: 1200,
-              "& thead th": {
-                position: "sticky",
-                top: HEADER_HEIGHT,
-                zIndex: 3,
-                bgcolor: "background.paper",
-                fontWeight: 600,
-              },
               "& th:not(:last-child), & td:not(:last-child)": {
                 borderRight: "1px solid",
                 borderRightColor: "divider",
