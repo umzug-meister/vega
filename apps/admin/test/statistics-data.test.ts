@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { groupEngagement, groupEntries, presetRange } from "../src/statistics/statistics-data.js";
+import { engagementSeries, groupEntries, presetRange } from "../src/statistics/statistics-data.js";
 
 test("weeks start on Monday and partial weeks count only selected days", () => {
   const rows = groupEntries([
@@ -41,14 +41,16 @@ test("only the five shown categories count and umzugruckzuck.de variants are sum
   }]);
 });
 
-test("engagement groups pictures and furniture lists per period and ignores unknown metrics", () => {
-  assert.deepEqual(groupEngagement([
-    { day: "2026-12-10", metric: "pictures", count: 3 },
-    { day: "2026-12-10", metric: "furnitureList", count: 2 },
+test("engagement series sums total requests from all sources and the metric subset", () => {
+  assert.deepEqual(engagementSeries([
+    { day: "2026-12-10", source: "individuelle", count: 2 },
+    { day: "2026-12-10", source: "Unbekannt/Sonstige", count: 3 },
+  ], [
+    { day: "2026-12-10", metric: "pictures", count: 2 },
+    { day: "2026-12-10", metric: "furnitureList", count: 1 },
     { day: "2026-12-10", metric: "unknown", count: 9 },
-  ], "2026-12-10", "2026-12-10", "day"), [{
-    start: "2026-12-10", end: "2026-12-10",
-    counts: { pictures: 3, furnitureList: 2 },
+  ], "2026-12-10", "2026-12-10", "day", "pictures"), [{
+    start: "2026-12-10", end: "2026-12-10", total: 5, value: 2,
   }]);
 });
 

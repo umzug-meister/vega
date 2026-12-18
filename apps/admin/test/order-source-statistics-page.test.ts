@@ -116,12 +116,15 @@ test("the chart does not present zero counts before the first successful run", a
   assert.equal(view.container.querySelector("table"), null);
 });
 
-test("engagement sections count root orders with pictures and filled furniture lists", async (context) => {
+test("engagement sections show pictures and furniture lists relative to the total", async (context) => {
   context.mock.method(globalThis, "fetch", async () => Response.json({ data: {
     today: "2026-12-12", availableFrom: "2024-12-12",
     firstRunAt: "2026-12-10T22:00:00Z", lastSuccessfulAt: "2026-12-11T22:00:00Z",
     lastScheduledDay: "2026-12-11", expectedScheduledDay: "2026-12-11",
-    entries: [{ day: "2026-12-10", source: "individuelle", count: 1 }],
+    entries: [
+      { day: "2026-12-10", source: "individuelle", count: 3 },
+      { day: "2026-12-10", source: "gemini", count: 2 },
+    ],
     engagement: [
       { day: "2026-12-10", metric: "pictures", count: 3 },
       { day: "2026-12-10", metric: "furnitureList", count: 2 },
@@ -132,5 +135,15 @@ test("engagement sections count root orders with pictures and filled furniture l
   await view.flush();
   assert.ok(view.container.textContent?.includes("Anfragen mit Bildern"));
   assert.ok(view.container.textContent?.includes("Ausgefüllte Möbellisten"));
+  assert.ok(view.container.textContent?.includes("Mit Bildern"));
+  assert.ok(view.container.textContent?.includes("Ohne Bilder"));
+  assert.ok(view.container.textContent?.includes("Mit Möbelliste"));
+  assert.ok(view.container.textContent?.includes("Ohne Möbelliste"));
   assert.equal(view.container.textContent?.includes("Gesamt im gewählten Zeitraum"), false);
+  const table = (caption: string) => [...view.container.querySelectorAll("table")]
+    .find((entry) => entry.querySelector("caption")?.textContent === caption);
+  const row = (caption: string) => [...table(caption)!.querySelectorAll("tbody tr")]
+    .find((entry) => entry.textContent?.includes("10.12.26"));
+  assert.deepEqual([...row("Anfragen mit Bildern")!.querySelectorAll("td")].map((cell) => cell.textContent), ["5", "3", "2"]);
+  assert.deepEqual([...row("Ausgefüllte Möbellisten")!.querySelectorAll("td")].map((cell) => cell.textContent), ["5", "2", "3"]);
 });

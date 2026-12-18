@@ -9,6 +9,7 @@ export interface Bucket { start: string; end: string; counts: Record<string, num
 export const METRIC_NAMES = ["pictures", "furnitureList"] as const;
 export type MetricName = typeof METRIC_NAMES[number];
 export interface EngagementEntry { day: string; metric: string; count: number }
+export interface EngagementSeriesPoint { start: string; end: string; total: number; value: number }
 
 const SOURCE_CATEGORIES: Record<string, Source> = {
   individuelle: "individuelle",
@@ -67,30 +68,37 @@ export function groupEntries(entries: Entry[], from: string, to: string, resolut
   return [...grouped.values()];
 }
 
-export function groupEngagement(entries: EngagementEntry[], from: string, to: string, resolution: Resolution): Bucket[] {
-  const grouped = new Map<string, Bucket>();
-  const byDay = new Map<string, EngagementEntry[]>();
+export function engagementSeries(
+  entries: Entry[],
+  engagement: EngagementEntry[],
+  from: string,
+  to: string,
+  resolution: Resolution,
+  metric: MetricName,
+): EngagementSeriesPoint[] {
+  const totalByDay = new Map<string, number>();
   for (const entry of entries) {
-    const list = byDay.get(entry.day) ?? [];
-    list.push(entry);
-    byDay.set(entry.day, list);
+    totalByDay.set(entry.day, (totalByDay.get(entry.day) ?? 0) + entry.count);
   }
+  const metricByDay = new Map<string, number>();
+  for (const entry of engagement) {
+    if (entry.metric !== metric) continue;
+    metricByDay.set(entry.day, (metricByDay.get(entry.day) ?? 0) + entry.count);
+  }
+  const grouped = new Map<string, EngagementSeriesPoint>();
   for (let day = from; day <= to; day = shiftDay(day, 1)) {
     const date = new Date(`${day}T00:00:00Z`);
     const key = resolution === "day" ? day
       : resolution === "month" ? `${day.slice(0, 7)}-01`
         : shiftDay(day, -((date.getUTCDay() + 6) % 7));
-    let bucket = grouped.get(key);
-    if (!bucket) {
-      bucket = { start: day, end: day, counts: {} };
-      grouped.set(key, bucket);
+    let point = grouped.get(key);
+    if (!point) {
+      point = { start: day, end: day, total: 0, value: 0 };
+      grouped.set(key, point);
     }
-    bucket.end = day;
-    for (const entry of byDay.get(day) ?? []) {
-      const metric = entry.metric as MetricName;
-      if (METRIC_NAMES.includes(metric))
-        bucket.counts[metric] = (bucket.counts[metric] ?? 0) + entry.count;
-    }
+    point.end = day;
+    point.total += totalByDay.get(day) ?? 0;
+    point.value += metricByDay.get(day) ?? 0;
   }
   return [...grouped.values()];
 }
