@@ -156,13 +156,13 @@ export function App() {
                   gap: 2,
                   p: { xs: 2, sm: 3 },
                   minHeight: 230,
-                  border: "1px solid",
-                  borderColor: color.main,
+                  border: "none",
                   borderRadius: 2,
+                  boxShadow: 4,
                   backgroundColor: lighten(color.main, 0.95),
                   color: color.main,
                   cursor: "pointer",
-                  "&:hover": { borderColor: color.dark, backgroundColor: lighten(color.main, 0.9), color: color.dark },
+                  "&:hover": { boxShadow: 8, backgroundColor: lighten(color.main, 0.9), color: color.dark },
                   "&:focus-visible": { outline: "3px solid", outlineColor: color.main, outlineOffset: 3 },
                 }}
               >
