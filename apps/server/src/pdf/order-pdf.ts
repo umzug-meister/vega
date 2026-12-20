@@ -198,7 +198,7 @@ function addTitle(
         2: { fontStyle: "bold", textColor: [...SECONDARY] },
       },
     });
-  if (data.note)
+  if (data.note || data.details?.quick)
     pdf.addTable({ body: [["weitere Informationen auf Seite 3"]] });
 }
 
@@ -443,6 +443,20 @@ function addSecondPage(pdf: OrderPdfBuilder, input: OrderPdfInput) {
 
 function addInventory(pdf: OrderPdfBuilder, data: CreateOrderInput) {
   pdf.addPage();
+  const quick = data.details?.quick;
+  if (quick) {
+    pdf.addBlackHeader("Angaben aus Anfrage");
+    const rows: string[][] = [
+      ["Umzugsmenge", quick.furnitureAmount],
+      ["Geschätzte Kartonanzahl", quick.boxRange],
+    ];
+    const assemblyDetails = quick.assemblyDetails.trim();
+    if (assemblyDetails) rows.push(["Montage", assemblyDetails]);
+    pdf.addTable({
+      body: rows,
+      columnStyles: { 0: { fontStyle: "bold", cellWidth: 140 } },
+    });
+  }
   if (data.note) {
     pdf.addBlackHeader("Weitere Informationen");
     pdf.addTable({

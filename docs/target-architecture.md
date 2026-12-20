@@ -190,13 +190,13 @@ WordPress bleibt CMS und Einbettungsfläche. Es ist nicht länger Order-Backend,
   Angebotsantworten laufen über die Outbox. Gemini erzeugt nur einen
   Auftragsentwurf; Einrichtung, Datenschutz und Limits in `gemini-setup.md`.
 - Upload Service: GCS URL-Signierung, Upload-Verifikation und Zuordnung von Bildreferenzen.
-- Settings Service: versionierter Singleton für die sechs aktiven
+- Settings Service: versionierter Singleton für die sieben aktiven
   Legacy-Optionen (`boxCbm`, `kleiderboxCbm`, `origin`, `dataPrivacyUrl`,
-  `successUrl`, `boxCalculatorUrl`) und freigegebene Mailwerte
+  `successUrl`, `boxCalculatorUrl`, `hgbUrl`) und freigegebene Mailwerte
   (`companyEmail`, `emailFromName`, `emailFromAddress`) sowie die öffentliche
-  `whatsappNumber` im internationalen Format. Firmenempfänger und
-  WhatsApp-Nummer stehen dem Kundenformular für die Kontaktlinks zur Verfügung.
-  Änderung nur durch
+  `whatsappNumber` im internationalen Format. Firmenempfänger,
+  WhatsApp-Nummer und der Link zur HGB stehen dem Kundenformular zur
+  Verfügung. Änderung nur durch
   Admins, Konfliktschutz über Revision; leere Werte bleiben unkonfiguriert.
 - PDF Service: Rechnungen werden serverseitig aus aktuellen DB-Daten im
   übernommenen Legacy-Layout erzeugt; Gutschrift- und Mahn-PDFs ebenso.

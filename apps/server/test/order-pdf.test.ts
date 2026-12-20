@@ -226,6 +226,42 @@ test("saved custom-item notes, own furniture lists and removed services are reta
   assert.ok(!pdf.includes("Gesamtpreis f"));
 });
 
+test("order PDF includes quick inquiry details on page 3", () => {
+  const input = orderPdfFixture();
+  input.data.details!.quick = {
+    furnitureAmount: "Der größte Teil der Einrichtung",
+    boxRange: "Mehr als 60",
+    fromLift: true,
+    toLift: false,
+    assemblyDetails: "2 Kleiderschränke und 1 Bett",
+  };
+  input.data.note = "";
+  const pdf = generateOrderPdf(input, now);
+  const content = pdf.toString("latin1");
+  assert.ok(content.includes("weitere Informationen auf Seite 3"));
+  const pageCount = content.match(/\/Type \/Page\b/g)?.length;
+  assert.equal(pageCount, 4);
+  const page3 = streams(pdf).find((stream) =>
+    stream.includes(`1042 | Seite 3/${pageCount}`),
+  );
+  assert.ok(page3, "page 3 stream should exist");
+  for (const text of [
+    "Angaben aus Anfrage",
+    "Umzugsmenge",
+    "Der größte Teil der Einrichtung",
+    "Geschätzte Kartonanzahl",
+    "Mehr als 60",
+    "Montage",
+    "2 Kleiderschränke und 1 Bett",
+  ])
+    assert.ok(page3.includes(text), text);
+  const page1 = streams(pdf).find((stream) =>
+    stream.includes(`1042 | Seite 1/${pageCount}`),
+  );
+  assert.ok(page1);
+  assert.ok(!page1.includes("Der größte Teil der Einrichtung"));
+});
+
 test("long content paginates and every page has its own numbered footer", () => {
   const input = orderPdfFixture();
   input.data.note = "Zusatzinformation ".repeat(2000);

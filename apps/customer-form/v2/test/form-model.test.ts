@@ -26,7 +26,7 @@ import { imageDimensions } from "../src/ImageUploader.js";
 const resources: FormResources = {
   config: {
     privacyUrl: "https://example.test/privacy",
-    boxCalculatorUrl: null,
+    boxCalculatorUrl: null, hgbUrl: null,
     successUrl: null,
     companyEmail: null,
     whatsappNumber: null,

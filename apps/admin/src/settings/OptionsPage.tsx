@@ -19,6 +19,7 @@ const groups: Array<{ title: string; fields: Array<{ key: SettingKey; label: str
     { key: "dataPrivacyUrl", label: "Datenschutz URL", type: "url", helper: "Ohne Datenschutzerklärung bleibt das Absenden des Kundenformulars gesperrt." },
     { key: "successUrl", label: "Erfolgs-URL", type: "url", helper: "Optional: Weiterleitung nach erfolgreicher Anfrage. Leer: interne Dankeseite." },
     { key: "boxCalculatorUrl", label: "Kartonrechner URL", type: "url", helper: "Optionaler Link im Möbel-/Volumenrechner." },
+    { key: "hgbUrl", label: "Link zur HGB", type: "url", helper: "Optionaler Link zu den Haftungsbedingungen gemäß HGB." },
   ] },
   { title: "E-Mail und WhatsApp", fields: [
     { key: "companyEmail", label: "Firmenempfänger", type: "email", helper: "Empfänger für Benachrichtigungen und öffentlicher Kontakt auf der Dankeseite der schnellen Anfrage." },

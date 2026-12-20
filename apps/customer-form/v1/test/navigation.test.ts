@@ -26,7 +26,7 @@ test("invalid fields show an error toast, focus and scroll again on repeated val
       data: url.endsWith("/config")
         ? {
             privacyUrl: "https://example.test/privacy",
-            boxCalculatorUrl: null,
+            boxCalculatorUrl: null, hgbUrl: null,
             successUrl: null,
             boxVolume: 0.1,
             wardrobeBoxVolume: 0.5,
@@ -85,7 +85,7 @@ test("blur validates populated invalid fields but skips empty fields", async (co
       data: url.endsWith("/config")
         ? {
             privacyUrl: "https://example.test/privacy",
-            boxCalculatorUrl: null,
+            boxCalculatorUrl: null, hgbUrl: null,
             successUrl: null,
             boxVolume: 0.1,
             wardrobeBoxVolume: 0.5,
@@ -141,7 +141,7 @@ test("lazy form steps retain contact input and load the native date input", asyn
       data: url.endsWith("/config")
         ? {
             privacyUrl: "https://example.test/privacy",
-            boxCalculatorUrl: null,
+            boxCalculatorUrl: null, hgbUrl: null,
             successUrl: null,
             boxVolume: 0.1,
             wardrobeBoxVolume: 0.5,

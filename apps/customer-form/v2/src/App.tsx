@@ -126,7 +126,7 @@ export function App() {
                 id: "detailed" as const,
                 title: "Detailliertes Angebot",
                 description: "Empfohlen ab 4 Zimmern, für größere Haushalte und komplette Einfamilienhäuser.",
-                duration: "ca. 10-20 Minuten",
+                duration: "ca. 8-15 Minuten",
                 icon: <HomeWorkOutlined fontSize="large" />,
               },
             ].map((option) => {

@@ -314,6 +314,7 @@ model AppSettings {
   dataPrivacyUrl   String?  @db.VarChar(2048)
   successUrl       String?  @db.VarChar(2048)
   boxCalculatorUrl String?  @db.VarChar(2048)
+  hgbUrl           String?  @db.VarChar(2048)
   companyEmail     String?  @db.VarChar(254)
   whatsappNumber   String?  @db.VarChar(16)
   emailFromName    String?  @db.VarChar(191)

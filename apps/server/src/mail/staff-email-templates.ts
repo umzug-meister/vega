@@ -177,6 +177,7 @@ export function offerEmail(input: {
   referenceNumber: number;
   now: Date;
   includeMissingDetails?: boolean;
+  hgbUrl?: string | null;
 }): EmailDraftContent {
   const { option, secondOption, referenceNumber, now } = input;
   const data = option.data;
@@ -203,6 +204,9 @@ export function offerEmail(input: {
     `<p><strong>Unser Kostenvoranschlag ist bis zum ${offerValidUntil(now)} gültig.</strong> ${secondOption ? "Im Anhang finden Sie beide Aufträge." : "Im Anhang finden Sie den Auftrag."}</p>`,
     input.includeMissingDetails ? missingOrderDetailsHtml(data) : "",
     "<p><strong>Sollten Sie unser Angebot annehmen, bitten wir Sie um eine kurze Bestätigung per E-Mail.</strong> Das Unterschreiben des Auftrages ist hierfür nicht erforderlich.</p>",
+    input.hgbUrl
+      ? `<p>Mit der Annahme unseres Angebots akzeptieren Sie die AGB sowie die Haftungsbedingungen gemäß § 451 HGB (einsehbar unter: <a href="${escapeHtml(input.hgbUrl)}">Link zur HGB</a>).</p>`
+      : "",
     secondOption ? "<h2>1. Option</h2>" : "",
     optionHtml(option),
     secondOption ? `<h2>2. Option</h2>${optionHtml(secondOption)}` : "",
