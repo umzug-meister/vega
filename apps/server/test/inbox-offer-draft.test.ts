@@ -27,6 +27,12 @@ test("inbox offer reply requests current missing saved data before the original 
   const originalFind = prisma.order.findUnique;
   Reflect.set(prisma.order, "findUnique", async (args: { select?: unknown }) =>
     args.select ? { sourceMessageId: "<original@example.test>" } : order);
+  const originalSettings = prisma.appSettings.findUniqueOrThrow;
+  Reflect.set(prisma.appSettings, "findUniqueOrThrow", async () => ({
+    revision: 0, boxCbm: null, kleiderboxCbm: null, origin: null,
+    dataPrivacyUrl: null, successUrl: null, boxCalculatorUrl: null, hgbUrl: null,
+    companyEmail: null, whatsappNumber: null, emailFromName: null, emailFromAddress: null,
+  }));
   const originalFetch = globalThis.fetch;
   const message = {
     uid: 42, date: "2026-11-14T10:00:00Z", subject: "Anfrage",
@@ -54,6 +60,7 @@ test("inbox offer reply requests current missing saved data before the original 
     server.close();
     globalThis.fetch = originalFetch;
     Reflect.set(prisma.order, "findUnique", originalFind);
+    Reflect.set(prisma.appSettings, "findUniqueOrThrow", originalSettings);
   });
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/orders/1042/email-draft`;
   const response = await fetch(`${base}?kind=offer&reply=1`);

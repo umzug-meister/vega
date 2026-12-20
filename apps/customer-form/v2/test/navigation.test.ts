@@ -72,7 +72,7 @@ test("quick dates use Berlin today independently of the browser timezone", async
   context.mock.timers.enable({ apis: ["Date"], now: new Date("2026-12-05T23:30:00Z") });
   context.mock.method(globalThis, "fetch", async () => Response.json({
     data: {
-      privacyUrl: "https://example.test/privacy", boxCalculatorUrl: null, successUrl: null,
+      privacyUrl: "https://example.test/privacy", boxCalculatorUrl: null, hgbUrl: null, successUrl: null,
       boxVolume: null, wardrobeBoxVolume: null, uploadsAvailable: false, placesAvailable: false,
     },
   }));
@@ -117,7 +117,7 @@ test("development bypass skips step navigation only, not final submission", asyn
       data: url.endsWith("/config")
         ? {
             privacyUrl: "https://example.test/privacy",
-            boxCalculatorUrl: null,
+            boxCalculatorUrl: null, hgbUrl: null,
             successUrl: null,
             boxVolume: 0.1,
             wardrobeBoxVolume: 0.5,
@@ -167,7 +167,7 @@ test("selection opens both forms and preserves drafts when returning", async (co
       data: url.endsWith("/config")
         ? {
             privacyUrl: "https://example.test/privacy",
-            boxCalculatorUrl: null,
+            boxCalculatorUrl: null, hgbUrl: null,
             successUrl: null,
             boxVolume: 0.1,
             wardrobeBoxVolume: 0.5,
@@ -189,7 +189,7 @@ test("selection opens both forms and preserves drafts when returning", async (co
     item.textContent?.includes("Detailliertes Angebot"),
   );
   assert.ok(detailed);
-  assert.match(detailed.textContent ?? "", /ca\. 10-20 Minuten/);
+  assert.match(detailed.textContent ?? "", /ca\. 8-15 Minuten/);
   assert.equal(dom.window.getComputedStyle(quick).backgroundColor, "rgb(242, 248, 245)");
   assert.equal(dom.window.getComputedStyle(detailed).backgroundColor, "rgb(243, 246, 248)");
   assert.equal(dom.window.getComputedStyle(quick).color, "rgb(0, 129, 72)");
@@ -338,7 +338,7 @@ test("quick request submits losslessly after validation and retains input after 
   const submitted: CreateOrderInput[] = [];
   context.mock.method(globalThis, "fetch", async (url: string, init?: RequestInit) => {
     if (url.endsWith("/config")) return Response.json({ data: {
-      privacyUrl: "https://example.test/privacy", boxCalculatorUrl: null, successUrl: null,
+      privacyUrl: "https://example.test/privacy", boxCalculatorUrl: null, hgbUrl: null, successUrl: null,
       companyEmail: "company@example.test", whatsappNumber: "+491234567890",
       boxVolume: null, wardrobeBoxVolume: null, uploadsAvailable: false, placesAvailable: false,
     } });
@@ -549,7 +549,7 @@ test("quick form marks invalid fields after a failed submit until they are valid
       data: url.endsWith("/config")
         ? {
             privacyUrl: "https://example.test/privacy",
-            boxCalculatorUrl: null,
+            boxCalculatorUrl: null, hgbUrl: null,
             successUrl: null,
             companyEmail: null,
             whatsappNumber: null,
@@ -608,7 +608,7 @@ test("quick request keeps its confirmation instead of following the success URL"
       return Response.json({
         data: {
           privacyUrl: "https://example.test/privacy",
-          boxCalculatorUrl: null,
+          boxCalculatorUrl: null, hgbUrl: null,
           successUrl: "https://example.test/danke",
           companyEmail: null,
           whatsappNumber: null,
@@ -708,7 +708,7 @@ test("invalid fields show an error toast, focus and scroll again on repeated val
       data: url.endsWith("/config")
         ? {
             privacyUrl: "https://example.test/privacy",
-            boxCalculatorUrl: null,
+            boxCalculatorUrl: null, hgbUrl: null,
             successUrl: null,
             boxVolume: 0.1,
             wardrobeBoxVolume: 0.5,
@@ -768,7 +768,7 @@ test("blur validates populated invalid fields but skips empty fields", async (co
       data: url.endsWith("/config")
         ? {
             privacyUrl: "https://example.test/privacy",
-            boxCalculatorUrl: null,
+            boxCalculatorUrl: null, hgbUrl: null,
             successUrl: null,
             boxVolume: 0.1,
             wardrobeBoxVolume: 0.5,
@@ -825,7 +825,7 @@ test("lazy form steps retain contact input and load the native date input", asyn
       data: url.endsWith("/config")
         ? {
             privacyUrl: "https://example.test/privacy",
-            boxCalculatorUrl: null,
+            boxCalculatorUrl: null, hgbUrl: null,
             successUrl: null,
             boxVolume: 0.1,
             wardrobeBoxVolume: 0.5,

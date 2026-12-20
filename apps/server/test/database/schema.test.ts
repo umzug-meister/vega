@@ -102,6 +102,7 @@ test("fresh migrations initialize only technical sequences/settings, with the co
     "dataPrivacyUrl",
     "successUrl",
     "boxCalculatorUrl",
+    "hgbUrl",
     "companyEmail",
     "whatsappNumber",
     "emailFromName",

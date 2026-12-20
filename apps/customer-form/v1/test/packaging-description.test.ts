@@ -9,7 +9,7 @@ import { PackingCard } from "../src/PackingCard.js";
 const resources: FormResources = {
   config: {
     privacyUrl: null,
-    boxCalculatorUrl: null,
+    boxCalculatorUrl: null, hgbUrl: null,
     successUrl: null,
     companyEmail: null,
     whatsappNumber: null,

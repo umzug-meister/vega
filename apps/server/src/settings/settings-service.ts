@@ -8,13 +8,13 @@ export async function getAppSettings(): Promise<AppSettingsDto> {
     revision: row.revision, boxCbm: row.boxCbm === null ? null : Number(row.boxCbm),
     kleiderboxCbm: row.kleiderboxCbm === null ? null : Number(row.kleiderboxCbm),
     origin: row.origin, dataPrivacyUrl: row.dataPrivacyUrl, successUrl: row.successUrl,
-    boxCalculatorUrl: row.boxCalculatorUrl, companyEmail: row.companyEmail, whatsappNumber: row.whatsappNumber,
+    boxCalculatorUrl: row.boxCalculatorUrl, hgbUrl: row.hgbUrl, companyEmail: row.companyEmail, whatsappNumber: row.whatsappNumber,
     emailFromName: row.emailFromName, emailFromAddress: row.emailFromAddress,
   };
 }
 export function customerFormSettings(settings: AppSettingsDto, config: AppConfig): CustomerFormConfig {
   return {
-    privacyUrl: settings.dataPrivacyUrl, boxCalculatorUrl: settings.boxCalculatorUrl, successUrl: settings.successUrl,
+    privacyUrl: settings.dataPrivacyUrl, boxCalculatorUrl: settings.boxCalculatorUrl, hgbUrl: settings.hgbUrl, successUrl: settings.successUrl,
     companyEmail: settings.companyEmail, whatsappNumber: settings.whatsappNumber,
     boxVolume: settings.boxCbm, wardrobeBoxVolume: settings.kleiderboxCbm,
     uploadsAvailable: Boolean(config.gcs), placesAvailable: Boolean(config.googleMapsKey),

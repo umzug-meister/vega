@@ -194,6 +194,31 @@ test("offer preserves saved multiline crew conditions and legacy hourly mail det
   );
 });
 
+test("offer email appends the HGB link and acceptance notice only when configured", () => {
+  const data = orderFixture();
+  const without = offerEmail({
+    option: { orderNumber: 1042, data },
+    referenceNumber: 1042,
+    now,
+  });
+  assert.doesNotMatch(without.contentHtml, /451 HGB|Link zur HGB/u);
+
+  const withLink = offerEmail({
+    option: { orderNumber: 1042, data },
+    referenceNumber: 1042,
+    now,
+    hgbUrl: "https://example.test/hgb",
+  });
+  assert.match(
+    withLink.contentHtml,
+    /Mit der Annahme unseres Angebots akzeptieren Sie die AGB sowie die Haftungsbedingungen gemäß § 451 HGB \(einsehbar unter: <a href="https:\/\/example\.test\/hgb">Link zur HGB<\/a>\)\./u,
+  );
+  assert.equal(
+    sanitizeEmailHtml(withLink.contentHtml).replace(/<br\s*\/?\s*>/gu, "<br>"),
+    withLink.contentHtml.replace(/<br\s*\/?\s*>/gu, "<br>"),
+  );
+});
+
 test("two-option offer uses the family root reference and shows both options", () => {
   const first = orderFixture();
   const second = orderFixture();

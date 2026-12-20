@@ -291,6 +291,7 @@ export interface CreateOrderResult {
 export interface CustomerFormConfig {
   privacyUrl: string | null;
   boxCalculatorUrl: string | null;
+  hgbUrl: string | null;
   successUrl: string | null;
   companyEmail: string | null;
   whatsappNumber: string | null;
@@ -308,6 +309,7 @@ export interface AppSettingsDto {
   dataPrivacyUrl: string | null;
   successUrl: string | null;
   boxCalculatorUrl: string | null;
+  hgbUrl: string | null;
   companyEmail: string | null;
   whatsappNumber: string | null;
   emailFromName: string | null;

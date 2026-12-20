@@ -1,0 +1,2 @@
+ALTER TABLE `appSettings`
+  ADD COLUMN `hgbUrl` VARCHAR(2048) NULL;

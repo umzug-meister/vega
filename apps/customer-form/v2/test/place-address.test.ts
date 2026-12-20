@@ -17,7 +17,7 @@ function pause(ms: number) {
 function mockPlaces(context: import("node:test").TestContext) {
   context.mock.method(globalThis, "fetch", async (url: string) => {
     if (url.endsWith("/config"))
-      return Response.json({ data: { privacyUrl: null, boxCalculatorUrl: null, successUrl: null, companyEmail: null, whatsappNumber: null, boxVolume: null, wardrobeBoxVolume: null, uploadsAvailable: false, placesAvailable: true } });
+      return Response.json({ data: { privacyUrl: null, boxCalculatorUrl: null, hgbUrl: null, successUrl: null, companyEmail: null, whatsappNumber: null, boxVolume: null, wardrobeBoxVolume: null, uploadsAvailable: false, placesAvailable: true } });
     if (url.endsWith("/places/autocomplete"))
       return Response.json({ data: [{ id: "place-1", label: "Berliner Straße, Berlin" }] });
     if (url.endsWith("/places/address"))

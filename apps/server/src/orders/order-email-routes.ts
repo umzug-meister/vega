@@ -28,6 +28,7 @@ import { renderOrderPdf } from "./order-pdf-service.js";
 import { loadSignature } from "../staff/signature-name.js";
 import { InboxError } from "../inbox/inbox-client.js";
 import { createReplyInbox, loadReplyContext } from "../inbox/reply-context.js";
+import { getAppSettings } from "../settings/settings-service.js";
 
 type OrderWithRelations = Prisma.OrderGetPayload<{
   include: typeof orderRelations;
@@ -323,6 +324,7 @@ async function resolveContext(
       },
     };
   if (kind === "offer") {
+    const settings = await getAppSettings();
     return {
       ok: true,
       value: {
@@ -333,6 +335,7 @@ async function resolveContext(
           referenceNumber: order.orderNumber,
           now: new Date(),
           includeMissingDetails: replyToSourceMail,
+          hgbUrl: settings.hgbUrl,
         }),
       },
     };
@@ -383,6 +386,7 @@ async function resolveContext(
     },
     referenceNumber: root.orderNumber,
     now: new Date(),
+    hgbUrl: (await getAppSettings()).hgbUrl,
   });
   return { ok: true, value: { kind, order, partner, draft } };
 }

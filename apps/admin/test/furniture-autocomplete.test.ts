@@ -10,7 +10,7 @@ test("quick volume recalculation requires a confirmed complete list", async (con
   context.mock.method(globalThis, "fetch", async (input) =>
     Response.json({
       data: String(input) === "/api/catalog/furniture" ? [] : {
-        privacyUrl: null, boxCalculatorUrl: null, successUrl: null,
+        privacyUrl: null, boxCalculatorUrl: null, hgbUrl: null, successUrl: null,
         boxVolume: 0.13, wardrobeBoxVolume: null,
         uploadsAvailable: false, placesAvailable: false,
       },
@@ -63,7 +63,7 @@ test("quick assembly details appear in the move-in card instead of the overview"
   context.mock.method(globalThis, "fetch", async (input) =>
     Response.json({
       data: String(input) === "/api/catalog/furniture" ? [] : {
-        privacyUrl: null, boxCalculatorUrl: null, successUrl: null,
+        privacyUrl: null, boxCalculatorUrl: null, hgbUrl: null, successUrl: null,
         boxVolume: 0.13, wardrobeBoxVolume: null,
         uploadsAvailable: false, placesAvailable: false,
       },
@@ -109,7 +109,7 @@ test("disposal request is shown and can be edited in the departure card", async 
   context.mock.method(globalThis, "fetch", async (input) =>
     Response.json({
       data: String(input) === "/api/catalog/furniture" ? [] : {
-        privacyUrl: null, boxCalculatorUrl: null, successUrl: null,
+        privacyUrl: null, boxCalculatorUrl: null, hgbUrl: null, successUrl: null,
         boxVolume: 0.13, wardrobeBoxVolume: 0.6,
         uploadsAvailable: false, placesAvailable: false,
       },
@@ -179,7 +179,7 @@ test("furniture input supports both free text and catalog suggestions", async ()
       return Response.json({
         data: {
           privacyUrl: null,
-          boxCalculatorUrl: null,
+          boxCalculatorUrl: null, hgbUrl: null,
           successUrl: null,
           boxVolume: 0.13,
           wardrobeBoxVolume: 0.6,
@@ -303,7 +303,7 @@ test("furniture numeric inputs start empty and accept explicit zero or cleared v
       return Response.json({
         data: {
           privacyUrl: null,
-          boxCalculatorUrl: null,
+          boxCalculatorUrl: null, hgbUrl: null,
           successUrl: null,
           boxVolume: 0.13,
           wardrobeBoxVolume: 0.6,
