@@ -5,6 +5,7 @@ Bestandssystem ist nicht mehr Bestandteil des Repositories; es gibt kein
 Legacy-Verzeichnis als Referenz. Vor Änderungen in einem Unterverzeichnis
 zusätzlich dessen `AGENTS.md` lesen.
 
+
 ## Projektbereiche und Quellen
 
 - `docs/` ist die maßgebliche und stets zu verwendende Produkt- und
