@@ -138,3 +138,27 @@ Server neu starten.
   Das Zitat liegt wie jede Staff-Mail in `EmailOutbox.contentHtml` und wird mit
   dem Auftrag aufbewahrt; „keine Mailinhalte gespeichert“ gilt nur für den
   Postfach-Abruf.
+
+## 6. Notiz-Analyse im Auftragseditor
+
+Der Button **„Analysieren"** neben dem Notizfeld des Auftragseditors nutzt
+denselben Vertex-AI-Zugang und dieselben Runtime-Variablen wie die
+Postfach-Analyse (`GEMINI_ENABLED`, `GEMINI_LOCATION`, `GEMINI_MODEL`,
+`GOOGLE_CLOUD_PROJECT`). Ohne `GEMINI_ENABLED=true` liefert der Endpunkt
+`POST /api/admin/note-analysis/analyze` den Fehler `GEMINI_NOT_CONFIGURED`.
+
+- An Gemini gehen: der Notiztext, der bereits erfasste Auftragsstand
+  (Adressen, Möbel, Leistungen), der Möbelkatalog (ID + Name) und der
+  Leistungs-/Packmaterialkatalog (Art, ID + Name). **Nicht** gesendet:
+  Preise, Namen/E-Mail/Telefon aus dem Kundenstamm. Die Notiz selbst kann
+  Kontakt-, Gesundheits- oder Sozialdaten enthalten; das Modell wird
+  angewiesen, solche Daten nicht zu extrahieren (siehe ADR 0009).
+- Gemini liefert nur Deltas (weitere Be-/Entladestellen, Möbel, Leistungen)
+  und eine gekürzte Notiz (`shortenedNote`), in der alles Erkannte entfernt
+  wurde und der Rest unverändert bleibt. Preise und Volumen rechnet weiterhin
+  das Backend.
+- Die Vorschläge werden im Auftragseditor zur Prüfung angezeigt und erst nach
+  Bestätigung übernommen. Nicht mappbare Möbel bleiben im gekürzten Notiztext
+  erhalten.
+- Gleiche Limits wie das Postfach: 10 Analysen/Stunde, eine gleichzeitig je
+  Mitarbeiter. Prompts und Antworten werden nicht geloggt.

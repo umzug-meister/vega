@@ -766,3 +766,37 @@ export interface InboxAnalysisResult {
   skippedAttachments: InboxSkippedAttachment[];
   filledFields: string[];
 }
+
+/** Ein aus der Notiz erkannter Möbelkatalog-Treffer; `confidence` dient nur der Anzeige. */
+export interface NoteAnalysisFurnitureItem extends OrderFurnitureInput {
+  confidence?: "high" | "medium" | "low";
+}
+
+/**
+ * Vorschlag der Notiz-Analyse. Nur Deltas gegenüber dem bereits erfassten
+ * Auftrag; Preise berechnet weiterhin das Backend. `shortenedNote` ist der
+ * Vorschlag für das gekürzte Notizfeld (erkannte Inhalte entfernt, der Rest
+ * bleibt unverändert erhalten).
+ */
+export interface NoteAnalysisResult {
+  secondaryFrom?: Partial<OrderAddressInput>;
+  secondaryTo?: Partial<OrderAddressInput>;
+  furniture: {
+    items: NoteAnalysisFurnitureItem[];
+    unmatched: InboxUnmatchedFurniture[];
+    volume: number;
+    boxes?: number;
+    wardrobeBoxes?: number;
+  };
+  services: {
+    demontage?: boolean;
+    montage?: boolean;
+    packservice?: boolean;
+    wardrobeWidth?: number;
+    bedNumber?: number;
+    kitchenWidth?: number;
+    extras?: { services: OrderServiceInput[] };
+  };
+  summaryNote: string;
+  shortenedNote: string;
+}
