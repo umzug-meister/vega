@@ -1,4 +1,4 @@
-# Gemini-Einrichtung (Postfach → Auftragsentwurf)
+# Gemini-Einrichtung (Postfach- und Notiz-Analyse)
 
 Die Analyse einer Mail läuft über **Vertex AI (Gemini), Region `global`** (Modelle sind im Projekt nur dort verfügbar; keine EU-Datenresidenz, AVV ist freigegeben).
 Gemini liefert nur einen Auftragsentwurf; Preise berechnet das Backend. Ein ausdrücklich
@@ -79,6 +79,8 @@ Vor einem Modellwechsel:
    datenschutzrechtlich klären.
 3. Altes und neues Modell im selben Lauf vergleichen. Neue kritische Fehler oder
    Abbrüche sprechen gegen den Wechsel, auch bei höherer Gesamtqualität.
+   Seltene Fehler zeigen sich erst bei vielen Durchläufen: auffällige Fälle mit
+   `--cases <id> --runs 40` nachmessen. Dasselbe gilt für Änderungen an den Prompts.
 4. `GEMINI_MODEL` setzen, Server neu starten, Verbindungstest auf der
    Wartungsseite ausführen.
 
@@ -197,6 +199,8 @@ Postfach-Analyse (`GEMINI_ENABLED`, `GEMINI_LOCATION`, `GEMINI_MODEL`,
   das Backend.
 - Die Vorschläge werden im Auftragseditor zur Prüfung angezeigt und erst nach
   Bestätigung übernommen. Nicht mappbare Möbel bleiben im gekürzten Notiztext
-  erhalten.
+  erhalten; fehlen sie im Vorschlag, hängt das Backend sie mit Anzahl an.
+- Die gekürzte Notiz vor dem Bestätigen prüfen: Das Modell lässt Übernommenes
+  gelegentlich stehen oder kann Hinweise auslassen.
 - Gleiche Limits wie das Postfach: 10 Analysen/Stunde, eine gleichzeitig je
   Mitarbeiter. Prompts und Antworten werden nicht geloggt.
