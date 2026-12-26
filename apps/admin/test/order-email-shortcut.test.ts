@@ -341,3 +341,77 @@ test("saved offer names appear in the navbar and its pencil reopens the dialog t
   await dom.flush();
   assert.equal(shownName(), "Geändertes Angebot");
 });
+
+test("sending two offers first asks which family members to send", async (context) => {
+  const urls: string[] = [];
+  let sendBody: Record<string, unknown> | undefined;
+  const member = (orderNumber: number, extra: object = {}) => ({
+    orderNumber, isOrigin: orderNumber === 1008, archived: false, movingDate: "",
+    trucks: 1, workers: 3, grossTotal: 900, offerSentAt: null, ...extra,
+  });
+  context.mock.method(globalThis, "fetch", async (url: unknown, init?: RequestInit) => {
+    const path = String(url);
+    urls.push(path);
+    if (path.endsWith("/family"))
+      return Response.json({ data: { items: [
+        member(1008, { offerSentAt: "2026-11-14T10:00:00.000Z" }),
+        member(1009),
+        member(1010, { trucks: 2, workers: 5, grossTotal: 1234.5 }),
+        member(1011, { archived: true }),
+      ] } });
+    if (init?.method === "POST") {
+      sendBody = JSON.parse(String(init.body)) as Record<string, unknown>;
+      return Response.json({ data: { status: "SENT" } });
+    }
+    if (path.includes("/email-draft"))
+      return Response.json({ data: {
+        to: "kunde@example.test", subject: "Zwei Angebote", contentHtml: "<p>Hallo</p>",
+        attachmentNames: [], replyToSourceMail: true,
+      } });
+    return Response.json({ data: { pdfFilename: "Angebot.pdf", revision: 1 } });
+  });
+  const route = resolveAdminRoute("/edit/1008");
+  assert.ok(route);
+  function PairButton() {
+    const actions = useOrderEmailActions();
+    return createElement("button", {
+      onClick: () => actions?.openForOrder(1008, "offer-pair", true, true),
+    }, "Paar öffnen");
+  }
+  const dom = await mount(createElement(AdminShell, {
+    user: admin, route, pathname: route.path, navigate: () => {}, children: createElement(PairButton),
+  }), route.path);
+  context.after(() => dom.cleanup());
+  const document = dom.window.document;
+  await dom.click([...dom.container.querySelectorAll("button")].find((item) => item.textContent === "Paar öffnen")!);
+  await dom.flush();
+  const rows = () => [...document.querySelectorAll('[role="dialog"] label')];
+  const row = (number: number) => rows().find((item) => item.textContent?.includes(String(number)))!;
+  const box = (number: number) => row(number).querySelector<HTMLInputElement>("input")!;
+  const button = (label: string) => [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')]
+    .find((item) => item.textContent === label)!;
+  assert.equal(rows().length, 3);
+  assert.match(row(1008).textContent ?? "", /Ursprung.*Versendet am 14\.11\.26/u);
+  assert.match(row(1010).textContent ?? "", /2 LKW · 5 Helfer · 1\.234,50\s€.*Noch nicht versendet/u);
+  assert.equal(box(1008).checked, true);
+  assert.equal(button("Weiter").disabled, true);
+  await dom.click(box(1008));
+  await dom.click(box(1010));
+  await dom.click(box(1009));
+  assert.equal(box(1008).disabled, true);
+  await dom.click(button("Weiter"));
+  await dom.flush();
+  assert.deepEqual(urls, [
+    "/api/admin/orders/1008/family",
+    "/api/admin/orders/1009",
+    "/api/admin/orders/1010",
+    "/api/admin/orders/1009/email-draft?kind=offer-pair&partner=1010&reply=1&replyOrder=1008",
+  ]);
+  await dom.click(button("Senden"));
+  await dom.flush();
+  assert.equal(urls.at(-1), "/api/admin/orders/1009/emails");
+  assert.equal(sendBody?.partnerOrderNumber, 1010);
+  assert.equal(sendBody?.replyOrderNumber, 1008);
+  assert.equal(sendBody?.replyToSourceMail, true);
+  assert.equal(sendBody?.simpleSignature, true);
+});
