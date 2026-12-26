@@ -21,6 +21,7 @@ import { formatAdminRouteTitle, type AdminRoute } from "../routes.js";
 import type { StaffUser } from "../types.js";
 import type { OrderEmailKind } from "@vega/domain";
 import type { EmailTarget } from "../email/EmailDialog.js";
+import { OfferPairDialog } from "../email/OfferPairDialog.js";
 import { OrderEmailActionsContext } from "../email/order-email-actions.js";
 import { apiRequest } from "../api/api-request.js";
 import { useOrderPdfFilename } from "../orders/useOrderPdfFilename.js";
@@ -70,6 +71,11 @@ export function AdminShell({
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [emailTarget, setEmailTarget] = useState<EmailTarget | null>(null);
+  const [offerPairRequest, setOfferPairRequest] = useState<{
+    orderNumber: number;
+    simpleSignature: boolean;
+    replyToSourceMail: boolean;
+  } | null>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const actionLock = useRef(false);
   const sidebarWidth = sidebarCollapsed
@@ -114,6 +120,7 @@ export function AdminShell({
 
   useEffect(() => {
     setEmailTarget(null);
+    setOfferPairRequest(null);
   }, [pathname]);
 
   async function runAction(action: () => Promise<void>, message: string) {
@@ -193,14 +200,37 @@ export function AdminShell({
     replyToSourceMail = false,
   ) {
     if (actionLock.current) return;
+    if (kind === "offer-pair") {
+      setOfferPairRequest({ orderNumber, simpleSignature, replyToSourceMail });
+      return;
+    }
     void runAction(async () => {
-      if ((kind === "offer" || kind === "offer-pair") && !await ensurePdfFilename(orderNumber)) return;
+      if (kind === "offer" && !await ensurePdfFilename(orderNumber)) return;
       setEmailTarget({
         type: "order",
         orderNumber,
         kind,
         ...(simpleSignature ? { simpleSignature: true } : {}),
         ...(replyToSourceMail ? { replyToSourceMail } : {}),
+      });
+    }, "Der Angebotsdialog konnte nicht geöffnet werden.");
+  }
+
+  function openOfferPairEmail(first: number, second: number) {
+    if (!offerPairRequest) return;
+    const { orderNumber, simpleSignature, replyToSourceMail } = offerPairRequest;
+    void runAction(async () => {
+      if (!await ensurePdfFilename(first, second)) return;
+      setOfferPairRequest(null);
+      setEmailTarget({
+        type: "order",
+        orderNumber: first,
+        kind: "offer-pair",
+        partnerOrderNumber: second,
+        ...(simpleSignature ? { simpleSignature: true } : {}),
+        ...(replyToSourceMail
+          ? { replyToSourceMail, replyOrderNumber: orderNumber }
+          : {}),
       });
     }, "Der Angebotsdialog konnte nicht geöffnet werden.");
   }
@@ -262,6 +292,14 @@ export function AdminShell({
         onInvoiceEmail={openInvoiceEmail}
         onArchiveInvoice={() => void archiveInvoice()}
       />
+      {offerPairRequest && (
+        <OfferPairDialog
+          orderNumber={offerPairRequest.orderNumber}
+          busy={busy}
+          onClose={() => setOfferPairRequest(null)}
+          onSelect={openOfferPairEmail}
+        />
+      )}
       {filenameDialog}
       {emailTarget && (
         <Suspense fallback={null}>

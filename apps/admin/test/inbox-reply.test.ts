@@ -309,7 +309,7 @@ test("Inbox links a selected email to an existing order and opens its editor", a
           orderNumber: Number(url.split("/").at(-1)),
           revision: 3,
           data: createEmptyOrder(),
-          isCopy: false,
+          isCopy: url.endsWith("1043"),
           hasSourceMail: true,
           archivedAt: null,
         },
@@ -321,6 +321,7 @@ test("Inbox links a selected email to an existing order and opens its editor", a
     return Response.json({ data: [] });
   };
 
+  const opened: unknown[][] = [];
   const view = await mount(
     React.createElement(
       AdminNotifications,
@@ -330,7 +331,7 @@ test("Inbox links a selected email to an existing order and opens its editor", a
         {
           value: {
             open: () => {},
-            openForOrder: () => {},
+            openForOrder: (...args) => { opened.push(args); },
             disabled: false,
           },
         },
@@ -382,6 +383,11 @@ test("Inbox links a selected email to an existing order and opens its editor", a
     assert.ok(action, label);
     assert.equal(action.disabled, false, label);
   }
+  const offerButton = () => view.window.document.querySelector<HTMLButtonElement>(
+    'button[aria-label="Angebot versenden"]',
+  )!;
+  await view.click(offerButton());
+  assert.deepEqual(opened, [[1042, "offer", true, true]]);
   const copyButton = view.window.document.querySelector<HTMLButtonElement>(
     'button[aria-label="Angebotskopie anlegen"]',
   );
@@ -397,6 +403,13 @@ test("Inbox links a selected email to an existing order and opens its editor", a
     request.url.endsWith("/api/admin/inbox/messages/42/link-order") &&
     (request.body as { orderNumber?: number } | undefined)?.orderNumber === 1043,
   ));
+  await view.click(offerButton());
+  const pairEntry = [...view.window.document.querySelectorAll('[role="menuitem"]')]
+    .find((item) => item.textContent === "2 Angebote versenden");
+  assert.ok(pairEntry);
+  await view.click(pairEntry);
+  await view.flush();
+  assert.deepEqual(opened.at(-1), [1043, "offer-pair", true, true]);
   const firstName = [...view.window.document.querySelectorAll("input")]
     .find((input) => input.labels?.[0]?.textContent?.includes("Vorname"));
   assert.ok(firstName);

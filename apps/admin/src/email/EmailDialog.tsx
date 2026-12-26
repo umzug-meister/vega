@@ -12,12 +12,10 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
-  MenuItem,
   Stack,
   TextField,
 } from "@mui/material";
 import type {
-  AdminOrderFamilyMember,
   EmailDraft,
   OrderEmailKind,
   StaffEmailSendResult,
@@ -28,7 +26,6 @@ import {
   useAdminNotification,
 } from "../components/AdminNotifications.js";
 import { RichTextEditor } from "../components/RichTextEditor.js";
-import { familyLabel } from "./family-label.js";
 import { EmailSendAttempt, mailAttemptStorage } from "./email-send-attempt.js";
 
 export type EmailTarget =
@@ -36,6 +33,10 @@ export type EmailTarget =
       type: "order";
       orderNumber: number;
       kind: OrderEmailKind;
+      /** Second offer; required for "offer-pair". */
+      partnerOrderNumber?: number;
+      /** Family member linked to the answered inbox mail, if not `orderNumber`. */
+      replyOrderNumber?: number;
       replyToSourceMail?: boolean;
       simpleSignature?: boolean;
     }
@@ -79,9 +80,6 @@ export function EmailDialog({
   timeoutMs = EMAIL_DIALOG_TIMEOUT_MS,
 }: EmailDialogProps) {
   const notify = useAdminNotification();
-  const isPair = target.type === "order" && target.kind === "offer-pair";
-  const [partners, setPartners] = useState<AdminOrderFamilyMember[]>();
-  const [partner, setPartner] = useState<number>();
   const [draft, setDraft] = useState<EmailDraft>();
   const [to, setTo] = useState("");
   const [subject, setSubject] = useState("");
@@ -96,11 +94,9 @@ export function EmailDialog({
     target.type === "order"
       ? `/api/admin/orders/${target.orderNumber}`
       : `${DOCUMENT_PATHS[target.type]}/${encodeURIComponent(target.id)}`;
-  const ownOrderNumber =
-    target.type === "order" ? target.orderNumber : undefined;
   const query =
     target.type === "order"
-      ? `?kind=${target.kind}${isPair ? `&partner=${partner ?? ""}` : ""}${target.replyToSourceMail ? "&reply=1" : ""}`
+      ? `?kind=${target.kind}${target.partnerOrderNumber ? `&partner=${target.partnerOrderNumber}` : ""}${target.replyToSourceMail ? "&reply=1" : ""}${target.replyOrderNumber ? `&replyOrder=${target.replyOrderNumber}` : ""}`
       : "";
   const attempt = useMemo(
     () => new EmailSendAttempt(
@@ -124,36 +120,6 @@ export function EmailDialog({
   );
 
   useEffect(() => {
-    if (!isPair) return;
-    const controller = new AbortController();
-    apiRequest<{ items: AdminOrderFamilyMember[] }>(
-      `${basePath}/family`,
-      "GET",
-      undefined,
-      { signal: controller.signal },
-    )
-      .then(({ items }) => {
-        const options = items.filter(
-          (item) => item.orderNumber !== ownOrderNumber && !item.archived,
-        );
-        setPartners(options);
-        setPartner(
-          options.find((item) => item.isOrigin)?.orderNumber ??
-            options[0]?.orderNumber,
-        );
-        if (!options.length)
-          setError(
-            "In dieser Auftragsfamilie gibt es keinen weiteren, nicht archivierten Auftrag.",
-          );
-      })
-      .catch((reason: unknown) => {
-        if (!controller.signal.aborted) setError(errorText(reason));
-      });
-    return () => controller.abort();
-  }, [basePath, isPair, ownOrderNumber]);
-
-  useEffect(() => {
-    if (isPair && partner === undefined) return;
     const controller = new AbortController();
     setDraft(undefined);
     setError("");
@@ -173,7 +139,7 @@ export function EmailDialog({
         if (!controller.signal.aborted) setError(errorText(reason));
       });
     return () => controller.abort();
-  }, [basePath, isPair, partner, query]);
+  }, [basePath, query]);
 
   async function send() {
     const checking = attempt.frozen;
@@ -191,8 +157,11 @@ export function EmailDialog({
                 ...(target.replyToSourceMail
                   ? { replyToSourceMail: true }
                   : {}),
-                ...(isPair && partner !== undefined
-                  ? { partnerOrderNumber: partner }
+                ...(target.partnerOrderNumber
+                  ? { partnerOrderNumber: target.partnerOrderNumber }
+                  : {}),
+                ...(target.replyOrderNumber
+                  ? { replyOrderNumber: target.replyOrderNumber }
                   : {}),
               }
             : {}),
@@ -322,22 +291,6 @@ export function EmailDialog({
               Versandkennung ist sicher gesperrt. Sie können jetzt ausdrücklich
               eine neue E-Mail mit dem angezeigten Entwurf vorbereiten.
             </Alert>
-          )}
-          {isPair && partners && partners.length > 0 && (
-            <TextField
-              select
-              label="Zweites Angebot"
-              value={partner ?? ""}
-              disabled={frozen}
-              onChange={(event) => setPartner(Number(event.target.value))}
-              helperText="Ein Wechsel lädt den Entwurf neu; eigene Textänderungen gehen dabei verloren."
-            >
-              {partners.map((item) => (
-                <MenuItem key={item.orderNumber} value={item.orderNumber}>
-                  {familyLabel(item)}
-                </MenuItem>
-              ))}
-            </TextField>
           )}
           {!draft && !error && (
             <Stack sx={{ py: 4, alignItems: "center" }}>

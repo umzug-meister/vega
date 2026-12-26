@@ -32,7 +32,7 @@
   `jspdf`/`jspdf-autotable` über `OrderPdfBuilder`; die Bibliothek läuft
   ausschließlich im Backend, nie im Browser.
 - Auftrags-/Angebots-PDFs werden serverseitig erzeugt. Editierbare
-  Versanddialoge für Angebot, „2 Angebote" (nur aus Kopien), Absage,
+  Versanddialoge für Angebot, „2 Angebote" (Auswahl aus der Auftragsfamilie), Absage,
   Rechnung, Gutschrift und Mahnung sind umgesetzt. PDF-Anhänge werden beim Einreihen erzeugt, base64
   in `EmailOutbox.attachments` gehalten und nach erfolgreichem Versand auf
   `NULL` gesetzt; dauerhaft gespeicherte PDFs entstehen nicht. Gutschrift- und
@@ -82,7 +82,10 @@
   Verknüpfung). „Angebot versenden“ nutzt den bestehenden Angebotsentwurf und
   PDF-Anhang, aber die einfache Reply-Signatur. Dieser Versandmodus ist
   serverseitig auf Orders mit
-  `sourceMailUid` begrenzt. In der Oberfläche ist dieser Antwortmodus nur im
+  `sourceMailUid` begrenzt. „2 Angebote versenden“ nutzt bei Kopien denselben
+  Modus; beantwortet wird die Quellmail des im Postfach geöffneten Auftrags
+  (`replyOrderNumber`), auch wenn dieser nicht zu den beiden gewählten
+  Angeboten gehört. Er muss derselben Auftragsfamilie angehören. In der Oberfläche ist dieser Antwortmodus nur im
   Postfach mit ausgewählter E-Mail verfügbar, nicht im Menü des Auftragseditors.
 - Im editierbaren Mailtext kann zusätzlich die Textfarbe aus einer festen
   Palette (Schwarz, Grau, Rot, Orange, Grün, Blau) gesetzt oder auf die

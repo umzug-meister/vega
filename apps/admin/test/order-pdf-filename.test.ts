@@ -4,11 +4,11 @@ import * as React from "react";
 import { mount } from "./dom-test-helpers.js";
 import { useOrderPdfFilename } from "../src/orders/useOrderPdfFilename.js";
 
-function Harness({ action, scope }: { action: () => void; scope?: string }) {
+function Harness({ action, scope, orderNumbers = [1042] }: { action: () => void; scope?: string; orderNumbers?: number[] }) {
   const { ensurePdfFilename, filenameDialog } = useOrderPdfFilename(scope);
   return React.createElement(React.Fragment, null,
     React.createElement("button", {
-      onClick: async () => { if (await ensurePdfFilename(1042)) action(); },
+      onClick: async () => { if (await ensurePdfFilename(...orderNumbers)) action(); },
     }, "PDF herunterladen"),
     filenameDialog,
   );
@@ -114,4 +114,47 @@ test("changing the page cancels a delayed filename check without starting the ol
   });
   assert.equal(actions, 0);
   assert.equal(view.window.document.querySelector('[role="dialog"]'), null);
+});
+
+test("two offers share one filename dialog and a retry only saves the failed name", async (context) => {
+  const names: Record<string, string | null> = { "1008": null, "1009": null };
+  const writes: string[] = [];
+  let actions = 0;
+  let reject = true;
+  context.mock.method(globalThis, "fetch", async (url: unknown, init?: RequestInit) => {
+    const number = String(url).match(/orders\/(\d+)/u)![1]!;
+    if (init?.method === "PUT") {
+      const { filename } = JSON.parse(String(init.body)) as { filename: string };
+      writes.push(`${number}:${filename}`);
+      if (number === "1009" && reject)
+        return Response.json({ error: { message: "Auftrag wurde geändert." } }, { status: 409 });
+      names[number] = `${filename}.pdf`;
+      return Response.json({ data: { pdfFilename: names[number] } });
+    }
+    return Response.json({ data: { revision: 7, pdfFilename: names[number], defaultPdfFilename: `Standard_${number}.pdf` } });
+  });
+  const view = await mount(React.createElement(Harness, { action: () => { actions++; }, orderNumbers: [1008, 1009] }));
+  context.after(() => view.cleanup());
+  const inputs = () => [...view.window.document.querySelectorAll<HTMLInputElement>('[role="dialog"] input')];
+  const ok = () => [...view.window.document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find((item) => item.textContent === "OK")!;
+  await view.click(view.container.querySelector("button")!);
+  await view.flush();
+  assert.deepEqual(inputs().map((input) => input.value), ["Standard_1008", "Standard_1009"]);
+  await view.input(inputs()[1]!, " ");
+  assert.equal(ok().disabled, true);
+  await view.input(inputs()[1]!, "Zweites");
+  await view.click(ok());
+  await view.flush();
+  assert.equal(actions, 0);
+  assert.equal(inputs().length, 2);
+  reject = false;
+  await view.click(ok());
+  await view.flush();
+  assert.deepEqual(writes, ["1008:Standard_1008", "1009:Zweites", "1009:Zweites"]);
+  assert.equal(actions, 1);
+
+  names["1009"] = null;
+  await view.click(view.container.querySelector("button")!);
+  await view.flush();
+  assert.deepEqual(inputs().map((input) => input.value), ["Standard_1008", "Standard_1009"]);
 });
