@@ -16,6 +16,7 @@ const { prisma } = await import("../../src/prisma.js");
 const { createOrder } = await import("../../src/orders/order-service.js");
 const { createAdminOrderRouter } =
   await import("../../src/orders/admin-order-routes.js");
+const { orderGrossTotal } = await import("../../src/pdf/order-pdf.js");
 const { createInvoiceRouter } =
   await import("../../src/invoices/invoice-routes.js");
 after(() => prisma.$disconnect());
@@ -157,16 +158,33 @@ test("staff order mails: family, pair rules, idempotent send with PDFs and succe
     ],
   );
 
+  for (const member of family) {
+    assert.equal(record(member).offerSentAt, null);
+    assert.equal(
+      record(member).grossTotal,
+      orderGrossTotal(orderFixture()),
+    );
+  }
+
   const draft = async (orderNumber: number, query: string) =>
     fetch(`${base}/orders/${orderNumber}/email-draft?${query}`);
   const fromOrigin = await draft(
     origin.orderNumber,
     `kind=offer-pair&partner=${copy}`,
   );
-  assert.equal(fromOrigin.status, 400);
+  assert.equal(fromOrigin.status, 200);
   assert.equal(
-    record((await json(fromOrigin)).error).code,
-    "OFFER_PAIR_REQUIRES_COPY",
+    record((await json(fromOrigin)).data).subject,
+    `📦 Umzugsangebot zu Ihrer Anfrage ${origin.orderNumber}`,
+  );
+  const foreignReply = await draft(
+    copy,
+    `kind=offer-pair&partner=${secondCopy}&replyOrder=${foreign.orderNumber}`,
+  );
+  assert.equal(foreignReply.status, 400);
+  assert.equal(
+    record((await json(foreignReply)).error).code,
+    "INVALID_REPLY_ORDER",
   );
   for (const partner of [copy, foreign.orderNumber, archivedCopy, 999_999]) {
     const response = await draft(copy, `kind=offer-pair&partner=${partner}`);
@@ -246,6 +264,19 @@ test("staff order mails: family, pair rules, idempotent send with PDFs and succe
     const url = new URL(input instanceof Request ? input.url : input);
     if (url.origin !== "https://api.mail.hostinger.com")
       return originalFetch(input, init);
+    const message = {
+      uid: 42,
+      date: "2026-11-14T10:00:00Z",
+      subject: "Anfrage",
+      from: { name: "Kunde", address: "customer@example.test" },
+      messageId: "<pair-source@example.test>",
+    };
+    if (url.pathname.endsWith("/messages/search"))
+      return Response.json({ data: [message] });
+    if (url.pathname.endsWith("/messages/42"))
+      return Response.json({ data: message });
+    if (url.pathname.endsWith("/messages/42/text"))
+      return Response.json({ data: { text: "Originaltext", html: "" } });
     payloads.push(record(JSON.parse(String(init?.body))));
     return new Response(null, { status: 204 });
   };
@@ -311,6 +342,15 @@ test("staff order mails: family, pair rules, idempotent send with PDFs and succe
   assert.equal(optionEvents.length, 1);
   assert.equal(optionEvents[0]!.actorName, "Test Admin");
 
+  const sentFamily = record(
+    (await json(await fetch(`${base}/orders/${copy}/family`))).data,
+  ).items;
+  assert.ok(Array.isArray(sentFamily));
+  assert.deepEqual(
+    sentFamily.map((member) => typeof record(member).offerSentAt),
+    ["object", "string", "string", "object"],
+  );
+
   const repeated = await send(copy, pairBody);
   assert.equal(repeated.status, 200);
   assert.equal(payloads.length, 1);
@@ -329,6 +369,38 @@ test("staff order mails: family, pair rules, idempotent send with PDFs and succe
   assert.equal(declined.status, 200);
   assert.equal(payloads.length, 2);
   assert.equal(payloads[1]!.attachments, undefined);
+
+  const inboxPair = {
+    ...pairBody,
+    simpleSignature: true,
+    replyToSourceMail: true,
+    replyOrderNumber: origin.orderNumber,
+    idempotencyKey: key(20),
+  };
+  assert.equal((await send(copy, inboxPair)).status, 400);
+  await prisma.order.update({
+    where: { orderNumber: origin.orderNumber },
+    data: {
+      sourceMailUid: 42,
+      sourceMessageId: "<pair-source@example.test>",
+    },
+  });
+  const replyDraft = await draft(
+    copy,
+    `kind=offer-pair&partner=${secondCopy}&reply=1&replyOrder=${origin.orderNumber}`,
+  );
+  assert.equal(replyDraft.status, 200);
+  assert.match(
+    String(record((await json(replyDraft)).data).contentHtml),
+    /Originaltext/u,
+  );
+  assert.equal((await send(copy, inboxPair)).status, 200);
+  const replyPayload = payloads.pop()!;
+  assert.deepEqual(replyPayload.inReplyTo, { uid: 42, folder: "INBOX" });
+  assert.ok(
+    Array.isArray(replyPayload.attachments) &&
+      replyPayload.attachments.length === 2,
+  );
 
   const archived = await send(archivedCopy, {
     kind: "offer",

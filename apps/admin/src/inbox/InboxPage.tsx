@@ -21,6 +21,8 @@ import {
   List,
   ListItemButton,
   ListItemText,
+  Menu,
+  MenuItem,
   Stack,
   TextField,
   Tooltip,
@@ -134,8 +136,15 @@ export function InboxPage({ navigate }: InboxPageProps) {
   const [analysisError, setAnalysisError] = useState("");
   const [analysisRun, setAnalysisRun] = useState(0);
   const [orderDirty, setOrderDirty] = useState(false);
+  const [orderIsCopy, setOrderIsCopy] = useState(false);
+  const [offerMenuAnchor, setOfferMenuAnchor] = useState<HTMLElement | null>(null);
   const [orderBusy, setOrderBusy] = useState(false);
   const orderEmailActions = useOrderEmailActions();
+
+  useEffect(() => {
+    setOrderIsCopy(false);
+    setOfferMenuAnchor(null);
+  }, [createdOrderNumber]);
 
   useEffect(() => {
     apiRequest<{ geminiEnabled: boolean }>("/api/admin/inbox/status")
@@ -550,6 +559,12 @@ export function InboxPage({ navigate }: InboxPageProps) {
     </AdminCard>
   );
 
+  function sendOffer(kind: "offer" | "offer-pair") {
+    setOfferMenuAnchor(null);
+    if (createdOrderNumber !== undefined)
+      orderEmailActions?.openForOrder(createdOrderNumber, kind, true, true);
+  }
+
   const orderPanel = (
     <AdminCard variant="outlined" sx={{ minWidth: 0 }}>
       <Stack spacing={1.5}>
@@ -608,17 +623,27 @@ export function InboxPage({ navigate }: InboxPageProps) {
                   <IconButton
                     color="inherit"
                     disabled={createdOrderNumber === undefined || orderDirty || orderBusy || !orderEmailActions || linkedOrderNumber !== createdOrderNumber}
-                    onClick={() => {
-                      if (createdOrderNumber !== undefined) {
-                        orderEmailActions?.openForOrder(createdOrderNumber, "offer", true, true);
-                      }
+                    onClick={(event) => {
+                      if (orderIsCopy) setOfferMenuAnchor(event.currentTarget);
+                      else sendOffer("offer");
                     }}
+                    id="inbox-offer-button"
                     aria-label="Angebot versenden"
+                    {...(orderIsCopy ? { "aria-haspopup": "menu" as const, "aria-expanded": offerMenuAnchor !== null } : {})}
                   >
                     <EmailOutlined />
                   </IconButton>
                 </span>
               </Tooltip>
+              <Menu
+                anchorEl={offerMenuAnchor}
+                open={offerMenuAnchor !== null}
+                onClose={() => setOfferMenuAnchor(null)}
+                slotProps={{ list: { "aria-labelledby": "inbox-offer-button" } }}
+              >
+                <MenuItem onClick={() => sendOffer("offer")}>Angebot versenden</MenuItem>
+                <MenuItem onClick={() => sendOffer("offer-pair")}>2 Angebote versenden</MenuItem>
+              </Menu>
             </Stack>
           )}
         </Stack>
@@ -635,6 +660,7 @@ export function InboxPage({ navigate }: InboxPageProps) {
               navigate={navigateOrder}
               onDirtyChange={setOrderDirty}
               onBusyChange={setOrderBusy}
+              onCopyChange={setOrderIsCopy}
               dirty={orderDirty}
               {...(analysis ? { initialValue: draftToFormValue(analysis.draft) } : {})}
               {...(analysis && createdOrderNumber === undefined ? { onCreated: linkOrder } : {})}

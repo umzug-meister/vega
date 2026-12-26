@@ -357,6 +357,9 @@ export interface AdminOrderFamilyMember {
   movingDate: string;
   workers: number | null;
   trucks: number | null;
+  grossTotal: number;
+  /** Last confirmed offer mail containing this order, alone or as one of two options. */
+  offerSentAt: string | null;
 }
 
 export type OrderEmailKind = "offer" | "offer-pair" | "decline" | "message";

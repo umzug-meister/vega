@@ -22,7 +22,7 @@ import {
   sendStaffEmail,
   validateStaffEmailInput,
 } from "../mail/staff-email-service.js";
-import { orderPdfFilename } from "../pdf/order-pdf.js";
+import { orderGrossTotal, orderPdfFilename } from "../pdf/order-pdf.js";
 import { orderDataWithRelations, orderRelations } from "./order-relations.js";
 import { renderOrderPdf } from "./order-pdf-service.js";
 import { loadSignature } from "../staff/signature-name.js";
@@ -38,6 +38,8 @@ interface EmailContext {
   kind: OrderEmailKind;
   order: OrderWithRelations;
   partner?: OrderWithRelations;
+  /** Family member whose linked inbox mail is answered; defaults to `order`. */
+  replyOrder: Pick<OrderWithRelations, "id" | "sourceMailUid">;
   draft: EmailDraftContent;
 }
 
@@ -53,9 +55,9 @@ const ORDER_EMAIL_KINDS: readonly OrderEmailKind[] = [
 ];
 
 /**
- * Staff mail routes for one order. "offer-pair" is only allowed from a copy
- * and combines it with exactly one other non-archived member of the same
- * family; the server rebuilds the family on every request.
+ * Staff mail routes for one order. "offer-pair" combines the order with
+ * exactly one other non-archived member of the same copy family; the server
+ * rebuilds the family on every request.
  */
 export function registerOrderEmailRoutes(
   router: Router,
@@ -74,10 +76,12 @@ export function registerOrderEmailRoutes(
       const members = await prisma.order.findMany({
         where: { OR: [{ id: rootId }, { originOrderId: rootId }] },
         orderBy: { orderNumber: "asc" },
-        select: { id: true, orderNumber: true, archivedAt: true, data: true },
+        include: orderRelations,
       });
+      const sentAt = await loadOfferSentAt(members.map(({ id }) => id));
       const items: AdminOrderFamilyMember[] = members.map((member) => {
-        const data = asRecord(member.data);
+        const orderData = orderDataWithRelations(member) as CreateOrderInput;
+        const data = asRecord(orderData);
         const basis = asRecord(asRecord(data?.details)?.basis);
         return {
           orderNumber: member.orderNumber,
@@ -87,6 +91,8 @@ export function registerOrderEmailRoutes(
             typeof data?.movingDate === "string" ? data.movingDate : "",
           workers: numberValue(basis?.workers),
           trucks: numberValue(basis?.trucks),
+          grossTotal: orderGrossTotal(orderData),
+          offerSentAt: sentAt.get(member.id)?.toISOString() ?? null,
         };
       });
       res.setHeader("Cache-Control", "no-store");
@@ -103,9 +109,10 @@ export function registerOrderEmailRoutes(
         req.query.kind,
         req.query.partner,
         req.query.reply === "1",
+        req.query.replyOrder,
       );
       if (!context.ok) return fail(res, context);
-      const { order, partner, draft } = context.value;
+      const { order, partner, replyOrder, draft } = context.value;
       const attachmentNames =
         context.value.kind === "decline" || context.value.kind === "message"
           ? []
@@ -124,7 +131,7 @@ export function registerOrderEmailRoutes(
       };
       if (req.query.reply === "1") {
         const orderRow = await prisma.order.findUnique({
-          where: { id: order.id },
+          where: { id: replyOrder.id },
           select: { sourceMessageId: true },
         });
         const inbox = createReplyInbox(config);
@@ -179,15 +186,23 @@ export function registerOrderEmailRoutes(
         req.params.orderNumber,
         body.kind,
         partnerParam,
+        body.replyToSourceMail === true,
+        typeof body.replyOrderNumber === "number"
+          ? String(body.replyOrderNumber)
+          : undefined,
       );
       if (!context.ok) return fail(res, context);
       const input = validateStaffEmailInput(body);
       if (!input.ok) return invalidEmail(res, input.issues);
       const mailService = createConfiguredMailService(config);
       if (!mailService) return mailNotConfigured(res);
-      const { kind, order, partner } = context.value;
+      const { kind, order, partner, replyOrder } = context.value;
       const simpleSignature = body.simpleSignature === true;
-      if (simpleSignature && (kind !== "offer" || !order.sourceMailUid)) {
+      if (
+        simpleSignature &&
+        ((kind !== "offer" && kind !== "offer-pair") ||
+          !replyOrder.sourceMailUid)
+      ) {
         return fail(res, {
           status: 400,
           code: "INVALID_SIGNATURE_MODE",
@@ -197,7 +212,7 @@ export function registerOrderEmailRoutes(
       let replyToMailUid: number | undefined;
       if (body.replyToSourceMail === true) {
         const orderRow = await prisma.order.findUnique({
-          where: { id: order.id },
+          where: { id: replyOrder.id },
           select: { sourceMessageId: true },
         });
         const inbox = createReplyInbox(config);
@@ -276,6 +291,7 @@ async function resolveContext(
   kindParam: unknown,
   partnerParam: unknown,
   replyToSourceMail = false,
+  replyOrderParam?: unknown,
 ): Promise<ContextResult> {
   const orderNumber = parseOrderNumber(orderNumberParam);
   if (orderNumber === null) return orderNotFound;
@@ -311,6 +327,7 @@ async function resolveContext(
       value: {
         kind,
         order,
+        replyOrder: order,
         draft: { subject: "", contentHtml: "" },
       },
     };
@@ -320,6 +337,7 @@ async function resolveContext(
       value: {
         kind,
         order,
+        replyOrder: order,
         draft: declineEmail(order.orderNumber, data.customer),
       },
     };
@@ -330,6 +348,7 @@ async function resolveContext(
       value: {
         kind,
         order,
+        replyOrder: order,
         draft: offerEmail({
           option: { orderNumber: order.orderNumber, data },
           referenceNumber: order.orderNumber,
@@ -340,15 +359,7 @@ async function resolveContext(
       },
     };
   }
-  if (!order.originOrderId) {
-    return {
-      ok: false,
-      status: 400,
-      code: "OFFER_PAIR_REQUIRES_COPY",
-      message:
-        "Zwei Angebote können nur aus einer Auftragskopie versendet werden.",
-    };
-  }
+  const rootId = order.originOrderId ?? order.id;
   const partnerNumber = parseOrderNumber(partnerParam);
   const partner =
     partnerNumber === null
@@ -360,8 +371,7 @@ async function resolveContext(
   const sameFamily =
     partner !== null &&
     partner.id !== order.id &&
-    (partner.id === order.originOrderId ||
-      partner.originOrderId === order.originOrderId);
+    (partner.id === rootId || partner.originOrderId === rootId);
   if (!partner || !sameFamily || partner.archivedAt) {
     return {
       ok: false,
@@ -371,13 +381,35 @@ async function resolveContext(
         "Bitte wählen Sie einen anderen, nicht archivierten Auftrag derselben Auftragsfamilie.",
     };
   }
+  let replyOrder: EmailContext["replyOrder"] = order;
+  if (replyOrderParam !== undefined) {
+    const replyOrderNumber = parseOrderNumber(replyOrderParam);
+    const candidate =
+      replyOrderNumber === null
+        ? null
+        : await prisma.order.findFirst({
+            where: {
+              orderNumber: replyOrderNumber,
+              OR: [{ id: rootId }, { originOrderId: rootId }],
+            },
+            select: { id: true, sourceMailUid: true },
+          });
+    if (!candidate)
+      return {
+        ok: false,
+        status: 400,
+        code: "INVALID_REPLY_ORDER",
+        message:
+          "Der Auftrag mit der Ursprungs-E-Mail gehört nicht zu derselben Auftragsfamilie.",
+      };
+    replyOrder = candidate;
+  }
   const root =
-    partner.id === order.originOrderId
-      ? partner
-      : await prisma.order.findUniqueOrThrow({
-          where: { id: order.originOrderId },
-          select: { orderNumber: true },
-        });
+    [order, partner].find(({ id }) => id === rootId) ??
+    (await prisma.order.findUniqueOrThrow({
+      where: { id: rootId },
+      select: { orderNumber: true },
+    }));
   const draft = offerEmail({
     option: { orderNumber: order.orderNumber, data },
     secondOption: {
@@ -386,9 +418,41 @@ async function resolveContext(
     },
     referenceNumber: root.orderNumber,
     now: new Date(),
+    includeMissingDetails: replyToSourceMail,
     hgbUrl: (await getAppSettings()).hgbUrl,
   });
-  return { ok: true, value: { kind, order, partner, draft } };
+  return { ok: true, value: { kind, order, partner, replyOrder, draft } };
+}
+
+/** Uses the permanent history because outbox rows are purged after sending. */
+async function loadOfferSentAt(
+  orderIds: string[],
+): Promise<Map<string, Date>> {
+  const [direct, asOption] = await Promise.all([
+    prisma.emailEvent.groupBy({
+      by: ["orderId"],
+      where: {
+        orderId: { in: orderIds },
+        kind: { in: ["OFFER", "INBOX_OFFER"] },
+      },
+      _max: { sentAt: true },
+    }),
+    prisma.orderActivityEvent.groupBy({
+      by: ["orderId"],
+      where: { orderId: { in: orderIds }, action: "OFFER_SENT_AS_OPTION" },
+      _max: { createdAt: true },
+    }),
+  ]);
+  const result = new Map<string, Date>();
+  for (const [id, date] of [
+    ...direct.map((row) => [row.orderId, row._max.sentAt] as const),
+    ...asOption.map((row) => [row.orderId, row._max.createdAt] as const),
+  ]) {
+    if (!id || !date) continue;
+    const known = result.get(id);
+    if (!known || known < date) result.set(id, date);
+  }
+  return result;
 }
 
 const orderNotFound = {

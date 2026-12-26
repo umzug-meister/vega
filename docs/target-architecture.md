@@ -59,13 +59,18 @@ Speichern freigegeben und speichern nicht implizit. Während Lade-/Speichervorg�
 oder bei Ladefehlern sind alle Dokumentaktionen gesperrt. E-Mail folgt
 denselben Sperrregeln: Beim Auftrag öffnet ein Menü „Angebot versenden",
 „Absage versenden" und – nur bei Angebotskopien – „2 Angebote versenden"; bei
-Rechnungen (Admin-only) „Rechnung versenden". Der Versanddialog lädt einen
+Rechnungen (Admin-only) „Rechnung versenden". Bei „2 Angebote versenden" werden
+zuerst genau zwei nicht archivierte Angebote der Auftragsfamilie ausgewählt. Der
+Auswahldialog zeigt je Angebot LKW, Helfer, Bruttosumme und den letzten
+bestätigten Angebotsversand aus der dauerhaften Versandhistorie. Das Angebot mit
+der kleineren Nummer ist die 1. Option. Der Versanddialog lädt einen
 serverseitigen Entwurf, lässt Empfänger, Betreff und Text bearbeiten und sendet
 über die Outbox. Der Auftragseditor zeigt Links zwischen Ursprungsauftrag und
 seinen Kopien. Antworten auf E-Mails sind ausschließlich im Postfach nach
 Auswahl einer E-Mail verfügbar, nicht im E-Mail-Menü des Auftragseditors.
 Der Angebotsversand aus dem Postfach antwortet auf die ausgewählte,
-mit dem Auftrag verknüpfte E-Mail. Auf kleinen Bildschirmen sind alle verfügbaren
+mit dem Auftrag verknüpfte E-Mail; bei Angebotskopien steht dort auch
+„2 Angebote versenden" zur Verfügung. Auf kleinen Bildschirmen sind alle verfügbaren
 Dokumentaktionen einschließlich der einzelnen E-Mail-Aktionen erreichbar;
 dieselben Sperr- und Rollenregeln gelten. In aktiven und archivierten
 Auftragslisten steht eine angegebene Firma vor dem Kundennamen.
@@ -83,6 +88,8 @@ setzt die gewünschte Aktion fort; „Abbrechen“ führt weder Download noch
 Dialogöffnung aus. Die Endung `.pdf` wird ergänzt. Weitere Downloads,
 Mailentwürfe und PDF-Anhänge verwenden den gespeicherten Namen ohne erneute
 Abfrage, auch nach Bearbeitungen. Kopien starten ohne eigenen Dateinamen.
+Beim Versand von zwei Angeboten stehen beide Namen in einem gemeinsamen Modal,
+sobald mindestens einer fehlt; ein gespeicherter Name ist vorausgefüllt.
 Der gespeicherte Name wird ohne `.pdf` mittig in der Auftrags-Navbar angezeigt.
 Beim Hover oder Tastaturfokus erscheint ein Bearbeitungsstift; auf Touchgeräten
 ist er dauerhaft sichtbar. Er öffnet denselben Dialog mit dem aktuellen Namen.
