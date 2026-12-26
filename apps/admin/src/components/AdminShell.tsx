@@ -220,7 +220,7 @@ export function AdminShell({
     if (!offerPairRequest) return;
     const { orderNumber, simpleSignature, replyToSourceMail } = offerPairRequest;
     void runAction(async () => {
-      if (!await ensurePdfFilename(first) || !await ensurePdfFilename(second)) return;
+      if (!await ensurePdfFilename(first, second)) return;
       setOfferPairRequest(null);
       setEmailTarget({
         type: "order",

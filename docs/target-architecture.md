@@ -88,6 +88,8 @@ setzt die gewünschte Aktion fort; „Abbrechen“ führt weder Download noch
 Dialogöffnung aus. Die Endung `.pdf` wird ergänzt. Weitere Downloads,
 Mailentwürfe und PDF-Anhänge verwenden den gespeicherten Namen ohne erneute
 Abfrage, auch nach Bearbeitungen. Kopien starten ohne eigenen Dateinamen.
+Beim Versand von zwei Angeboten stehen beide Namen in einem gemeinsamen Modal,
+sobald mindestens einer fehlt; ein gespeicherter Name ist vorausgefüllt.
 Der gespeicherte Name wird ohne `.pdf` mittig in der Auftrags-Navbar angezeigt.
 Beim Hover oder Tastaturfokus erscheint ein Bearbeitungsstift; auf Touchgeräten
 ist er dauerhaft sichtbar. Er öffnet denselben Dialog mit dem aktuellen Namen.
