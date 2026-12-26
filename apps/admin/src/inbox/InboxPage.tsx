@@ -1,6 +1,5 @@
 import {
   ArrowBackOutlined,
-  AutoAwesomeOutlined,
   AttachFileOutlined,
   ContentCopyOutlined,
   EmailOutlined,
@@ -38,6 +37,7 @@ import type {
 } from "@vega/domain";
 import { apiRequest } from "../api/api-request.js";
 import { AdminCard } from "../components/AdminCard.js";
+import { AnalyzeButton } from "../components/AnalyzeButton.js";
 import { useOrderEmailActions } from "../email/order-email-actions.js";
 import { OrderCreatePage } from "../orders/OrderCreatePage.js";
 import { draftToFormValue } from "./draft-to-form.js";
@@ -483,22 +483,11 @@ export function InboxPage({ navigate }: InboxPageProps) {
               </Stack>
             )}
             {geminiEnabled && !analysis && createdOrderNumber === undefined && (
-              <Button
-                variant="contained"
-                size="small"
-                startIcon={
-                  analyzing ? (
-                    <CircularProgress size={16} color="inherit" />
-                  ) : (
-                    <AutoAwesomeOutlined />
-                  )
-                }
-                disabled={analyzing || !detail || orderBusy}
+              <AnalyzeButton
+                analyzing={analyzing}
+                disabled={!detail || orderBusy}
                 onClick={() => void analyze()}
-                sx={{ flexShrink: 0 }}
-              >
-                {analyzing ? "Wird generiert …" : "Generieren"}
-              </Button>
+              />
             )}
           </Box>
           {!geminiEnabled && (

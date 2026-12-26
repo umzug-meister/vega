@@ -38,6 +38,7 @@ import { createUploadService, UploadError } from "./uploads/upload-service.js";
 import { createCustomerFormRouter } from "./customer-form-routes.js";
 import { createSettingsRouter } from "./settings/settings-routes.js";
 import { createConfiguredInboxRouter } from "./inbox/inbox-routes.js";
+import { createConfiguredNoteAnalysisRouter } from "./orders/note-analysis-routes.js";
 import { createMaintenanceRouter } from "./maintenance/maintenance-routes.js";
 import { activeCustomerFormVersion, customerFormEntry } from "./maintenance/customer-form-versions.js";
 import { createRouteRouter } from "./maps/route-routes.js";
@@ -301,6 +302,7 @@ export function createApp(
     createSettingsRouter(config),
   );
   app.use("/api/admin/inbox", createConfiguredInboxRouter(config));
+  app.use("/api/admin/note-analysis", createConfiguredNoteAnalysisRouter(config));
   app.use(
     "/api/admin/staff",
     requireAdmin(auth),

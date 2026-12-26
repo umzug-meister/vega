@@ -50,7 +50,7 @@ export interface InboxRouterDeps {
   now?: () => number;
 }
 
-async function loadCatalogFromDb(): Promise<CatalogEntry[]> {
+export async function loadCatalogFromDb(): Promise<CatalogEntry[]> {
   const rows = await prisma.catalogFurniture.findMany({
     orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
     include: { categories: { include: { category: true }, take: 1 } },
@@ -65,7 +65,7 @@ async function loadCatalogFromDb(): Promise<CatalogEntry[]> {
   }));
 }
 
-async function loadServiceCatalogFromDb(): Promise<ServiceCatalogEntry[]> {
+export async function loadServiceCatalogFromDb(): Promise<ServiceCatalogEntry[]> {
   const [services, packings] = await Promise.all([
     prisma.catalogService.findMany({
       select: { id: true, name: true },

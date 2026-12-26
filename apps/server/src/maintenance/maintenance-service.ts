@@ -3,7 +3,7 @@ import { resolve, sep } from "node:path";
 import { Storage } from "@google-cloud/storage";
 import type { SetupCheckDto, SetupInfoDto, SetupSmokeTestDto, SetupVariableDto } from "@vega/domain";
 import type { AppConfig } from "../config.js";
-import { GeminiError, VertexGeminiClient, type GeminiClient } from "../inbox/gemini-client.js";
+import { GEMINI_SMOKE_REQUEST, GeminiError, VertexGeminiClient, type GeminiClient } from "../inbox/gemini-client.js";
 import { prisma } from "../prisma.js";
 import { PROVIDER_TIMEOUT_MS, providerFetch } from "../maps/provider-request.js";
 import { UploadError, verifyBucketPolicy } from "../uploads/upload-service.js";
@@ -25,7 +25,7 @@ export function setupInfo(config: AppConfig, env: NodeJS.ProcessEnv = process.en
   variable("GOOGLE_MAPS_API_KEY", "Google", "optional", "Für Adresssuche und Fahrstrecken; Places API (New) und Routes API freischalten.");
   variable("GEMINI_ENABLED", "Postfach-Analyse", "optional", "Aktiviert die Vertex-AI-Analyse; standardmäßig deaktiviert und erfordert GOOGLE_CLOUD_PROJECT.");
   variable("GEMINI_LOCATION", "Postfach-Analyse", "optional", "Vertex-AI-Region; Standard: global (keine EU-Datenresidenz).", true);
-  variable("GEMINI_MODEL", "Postfach-Analyse", "optional", "Vertex-AI-Modell; Standard: gemini-3.1-flash-lite.", true);
+  variable("GEMINI_MODEL", "Postfach-Analyse", "optional", "Vertex-AI-Modell; Standard: gemini-3.5-flash-lite.", true);
   variable("GCS_BUCKET", "Bilder", "optional", "Für Bilduploads erforderlich; privater EU-Bucket mit 180-Tage-Löschregel.");
   variable("GOOGLE_CLOUD_PROJECT", "Google Cloud", "optional", "Projekt für Bilder und Vertex-AI-Analyse; alternativ aus Google Application Default Credentials ermittelt.");
   variable("GOOGLE_APPLICATION_CREDENTIALS", "Google Cloud", "optional", "Pfad zur serverseitigen Service-Account-Datei für Bilder und Vertex AI; alternativ Application Default Credentials.");
@@ -157,15 +157,7 @@ export async function runSetupSmokeTest(
       if (!config.gemini || !geminiClient) throw new Error("GEMINI_NOT_CONFIGURED");
       let result: unknown;
       try {
-        result = await geminiClient.generateJson({
-          systemInstruction: "Return only the requested JSON object.",
-          parts: [{ text: 'Return {"ok":true}.' }],
-          responseSchema: {
-            type: "OBJECT",
-            properties: { ok: { type: "BOOLEAN" } },
-            required: ["ok"],
-          },
-        }, signal);
+        result = await geminiClient.generateJson(GEMINI_SMOKE_REQUEST, signal);
       } catch (error) {
         if (error instanceof GeminiError) {
           if (error.code === "GEMINI_AUTH_FAILED") {

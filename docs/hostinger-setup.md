@@ -191,7 +191,7 @@ und getestet ist:
 | `HOSTINGER_MAIL_API_BASE_URL`    | Nur für einen dokumentierten API-Endpoint-Override; standardmäßig `https://api.mail.hostinger.com`                                                      |
 | `GOOGLE_MAPS_API_KEY`            | Places API (New) und Routes API; serverseitig beschränken, Quoten/Kosten überwachen                                                                     |
 | `GOOGLE_CLOUD_PROJECT`           | Google-Cloud-Projekt für GCS und Vertex AI (Pflicht bei `GEMINI_ENABLED=true`)                                                                          |
-| `GEMINI_ENABLED`, `GEMINI_LOCATION`, `GEMINI_MODEL` | Nur für die Postfach-Analyse; siehe [Gemini-Einrichtung](./gemini-setup.md)                                                          |
+| `GEMINI_ENABLED`, `GEMINI_LOCATION`, `GEMINI_MODEL` | Nur für die Postfach- und Notiz-Analyse; siehe [Gemini-Einrichtung](./gemini-setup.md)                                                          |
 | `GCS_BUCKET`                     | GCS-Bucket für Bild-Uploads; Bucket- und Berechtigungssetup siehe [GCS-Anleitung](./gcs-bucket-setup.md)                                                |
 | `GOOGLE_APPLICATION_CREDENTIALS` | Nur wenn Hostinger eine sicher bereitgestellte externe ADC-Credentials-Datei unterstützt; Datei außerhalb des Repositories und nicht öffentlich ablegen |
 | `MAIL_MAINTENANCE_LIMIT`         | Optionaler Cron-Batch, 1–200; Standard 25                                                                                                               |

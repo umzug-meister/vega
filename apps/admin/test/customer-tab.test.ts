@@ -135,6 +135,42 @@ test("phone field disables the WhatsApp shortcut without a usable number", () =>
   assert.doesNotMatch(html, /wa\.me/u);
 });
 
+test("customer tab shows the analyse button and disables it for an empty note", async () => {
+  const view = await mount(
+    React.createElement(CustomerTab, {
+      value: createEmptyOrder(),
+      update: () => {},
+    }),
+  );
+  try {
+    const button = [...view.container.querySelectorAll("button")].find((entry) =>
+      entry.textContent?.includes("Analysieren"),
+    );
+    assert.ok(button);
+    assert.equal((button as HTMLButtonElement).disabled, true);
+  } finally {
+    await view.cleanup();
+  }
+
+  const withNote = createEmptyOrder();
+  withNote.note = "Eine Couch und ein Bett.";
+  const enabledView = await mount(
+    React.createElement(CustomerTab, {
+      value: withNote,
+      update: () => {},
+    }),
+  );
+  try {
+    const button = [...enabledView.container.querySelectorAll("button")].find((entry) =>
+      entry.textContent?.includes("Analysieren"),
+    );
+    assert.ok(button);
+    assert.equal((button as HTMLButtonElement).disabled, false);
+  } finally {
+    await enabledView.cleanup();
+  }
+});
+
 test("customer cards use wider vertical spacing than horizontal spacing", () => {
   const html = renderCustomerTab(createEmptyOrder());
 

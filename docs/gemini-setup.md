@@ -1,4 +1,4 @@
-# Gemini-Einrichtung (Postfach → Auftragsentwurf)
+# Gemini-Einrichtung (Postfach- und Notiz-Analyse)
 
 Die Analyse einer Mail läuft über **Vertex AI (Gemini), Region `global`** (Modelle sind im Projekt nur dort verfügbar; keine EU-Datenresidenz, AVV ist freigegeben).
 Gemini liefert nur einen Auftragsentwurf; Preise berechnet das Backend. Ein ausdrücklich
@@ -35,7 +35,7 @@ Externe Bilder im Mail-HTML werden weiterhin nicht geladen.
 | `GOOGLE_CLOUD_PROJECT`           | Projekt-ID                                                           |
 | `GOOGLE_APPLICATION_CREDENTIALS` | Pfad zur Service-Account-JSON (oder Application Default Credentials) |
 | `GEMINI_LOCATION`                | Optional, Standard `global` (keine EU-Datenresidenz) oder Region     |
-| `GEMINI_MODEL`                   | Optional, Standard `gemini-3.1-flash-lite`                           |
+| `GEMINI_MODEL`                   | Optional, Standard `gemini-3.5-flash-lite`                           |
 
 Zusätzlich nötig: `HOSTINGER_MAIL_API_TOKEN` und `HOSTINGER_MAILBOX_RESOURCE_ID`
 (Postfach liest `INBOX` derselben Mailbox, die auch sendet). Nach Änderungen den
@@ -47,6 +47,46 @@ Server neu starten.
   „KI-Analyse nicht aktiviert". Die Tests (`npm test`) mocken Gemini und Hostinger.
 - Mit Zugang: `gcloud auth application-default login`, dann `GEMINI_ENABLED=true`
   und `GOOGLE_CLOUD_PROJECT` setzen.
+
+### Modelle vergleichen (Benchmark)
+
+`npm run benchmark:gemini` schickt feste, fiktive Testfälle für Postfach-Analyse,
+Notiz-Analyse und den Verbindungstest der Wartungsseite an echte Modelle und
+bewertet die Ergebnisse nach dem Backend-Mapping. Der Lauf ist kostenpflichtig,
+gehört nicht zu `npm test` und bricht bei gesetztem `CI` ab. Er braucht nur den
+Google-Zugang und `GOOGLE_CLOUD_PROJECT`, keine Datenbank; `GEMINI_MODEL` und
+`GEMINI_ENABLED` werden ignoriert.
+
+```sh
+npm run benchmark:gemini                                        # Standardauswahl, 3 Durchläufe
+npm run benchmark:gemini -- --models <aktuell>,<neu> --runs 5   # vor einer Migration
+npm run benchmark:gemini -- --cases mail-buero,notiz-delta      # einzelne Fälle
+npm run benchmark:gemini -- --list                              # Fälle anzeigen
+```
+
+Der Bericht (Qualität, kritische Fehler, Abbrüche, Dauer, Kosten, Abweichungen
+je Prüfung) liegt danach unversioniert in `benchmark-results/`. Hinter einem
+Proxy mit eigenem Zertifikat `NODE_OPTIONS=--use-system-ca` voranstellen.
+
+Vor einem Modellwechsel:
+
+1. Verfügbarkeit, Abschaltdatum und Preis in der
+   [Google-Modellübersicht](https://docs.cloud.google.com/gemini/platform/models/model-versions)
+   prüfen und den Preis in `PRICES` (`apps/server/test/benchmark/gemini-benchmark.ts`)
+   eintragen.
+2. Bei „Google Frontier Models“ die abweichende
+   [Protokollierung von Prompts und Antworten](https://docs.cloud.google.com/gemini/platform/models/safety/abuse-monitoring)
+   datenschutzrechtlich klären.
+3. Altes und neues Modell im selben Lauf vergleichen. Neue kritische Fehler oder
+   Abbrüche sprechen gegen den Wechsel, auch bei höherer Gesamtqualität.
+   Seltene Fehler zeigen sich erst bei vielen Durchläufen: auffällige Fälle mit
+   `--cases <id> --runs 40` nachmessen. Dasselbe gilt für Änderungen an den Prompts.
+4. `GEMINI_MODEL` setzen, Server neu starten, Verbindungstest auf der
+   Wartungsseite ausführen.
+
+Die Fälle stehen in `apps/server/test/benchmark/gemini-cases.ts`. Neue Fälle
+enthalten ausschließlich erfundene Daten. Der Möbelkatalog ist eine feste Kopie,
+damit Ergebnisse über die Zeit vergleichbar bleiben.
 
 ## 4. Datenschutz und Verhalten
 
@@ -138,3 +178,29 @@ Server neu starten.
   Das Zitat liegt wie jede Staff-Mail in `EmailOutbox.contentHtml` und wird mit
   dem Auftrag aufbewahrt; „keine Mailinhalte gespeichert“ gilt nur für den
   Postfach-Abruf.
+
+## 6. Notiz-Analyse im Auftragseditor
+
+Der Button **„Analysieren"** neben dem Notizfeld des Auftragseditors nutzt
+denselben Vertex-AI-Zugang und dieselben Runtime-Variablen wie die
+Postfach-Analyse (`GEMINI_ENABLED`, `GEMINI_LOCATION`, `GEMINI_MODEL`,
+`GOOGLE_CLOUD_PROJECT`). Ohne `GEMINI_ENABLED=true` liefert der Endpunkt
+`POST /api/admin/note-analysis/analyze` den Fehler `GEMINI_NOT_CONFIGURED`.
+
+- An Gemini gehen: der Notiztext, der bereits erfasste Auftragsstand
+  (Adressen, Möbel, Leistungen), der Möbelkatalog (ID + Name) und der
+  Leistungs-/Packmaterialkatalog (Art, ID + Name). **Nicht** gesendet:
+  Preise, Namen/E-Mail/Telefon aus dem Kundenstamm. Die Notiz selbst kann
+  Kontakt-, Gesundheits- oder Sozialdaten enthalten; das Modell wird
+  angewiesen, solche Daten nicht zu extrahieren (siehe ADR 0009).
+- Gemini liefert nur Deltas (weitere Be-/Entladestellen, Möbel, Leistungen)
+  und eine gekürzte Notiz (`shortenedNote`), in der alles Erkannte entfernt
+  wurde und der Rest unverändert bleibt. Preise und Volumen rechnet weiterhin
+  das Backend.
+- Die Vorschläge werden im Auftragseditor zur Prüfung angezeigt und erst nach
+  Bestätigung übernommen. Nicht mappbare Möbel bleiben im gekürzten Notiztext
+  erhalten; fehlen sie im Vorschlag, hängt das Backend sie mit Anzahl an.
+- Die gekürzte Notiz vor dem Bestätigen prüfen: Das Modell lässt Übernommenes
+  gelegentlich stehen oder kann Hinweise auslassen.
+- Gleiche Limits wie das Postfach: 10 Analysen/Stunde, eine gleichzeitig je
+  Mitarbeiter. Prompts und Antworten werden nicht geloggt.
