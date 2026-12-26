@@ -12,6 +12,17 @@ export interface GeminiRequest {
   responseSchema: Record<string, unknown>;
 }
 
+/** Synthetic connectivity probe without any customer data. */
+export const GEMINI_SMOKE_REQUEST: GeminiRequest = {
+  systemInstruction: "Return only the requested JSON object.",
+  parts: [{ text: 'Return {"ok":true}.' }],
+  responseSchema: {
+    type: "OBJECT",
+    properties: { ok: { type: "BOOLEAN" } },
+    required: ["ok"],
+  },
+};
+
 /** Abstraction so analysis logic and routes run in tests without Google. */
 export interface GeminiClient {
   generateJson(request: GeminiRequest, signal?: AbortSignal): Promise<unknown>;

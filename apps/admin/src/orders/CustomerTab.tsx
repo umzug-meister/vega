@@ -2,8 +2,6 @@ import { useState } from "react";
 import {
   Alert,
   Box,
-  Button,
-  CircularProgress,
   FormControlLabel,
   MenuItem,
   Stack,
@@ -11,10 +9,10 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
-import { AutoAwesomeOutlined } from "@mui/icons-material";
 import type { NoteAnalysisResult } from "@vega/domain";
 import { apiRequest } from "../api/api-request.js";
 import { AdminCard } from "../components/AdminCard.js";
+import { AnalyzeButton } from "../components/AnalyzeButton.js";
 import { CustomerFields } from "./CustomerFields.js";
 import { NoteAnalysisDialog } from "./NoteAnalysisDialog.js";
 import {
@@ -119,20 +117,11 @@ export function CustomerTab({ value, update }: CustomerTabProps) {
               <Typography component="h2" variant="h6">
                 Notiz
               </Typography>
-              <Button
-                size="small"
-                startIcon={
-                  analyzing ? (
-                    <CircularProgress size={16} color="inherit" />
-                  ) : (
-                    <AutoAwesomeOutlined />
-                  )
-                }
-                disabled={analyzing || !note.trim()}
+              <AnalyzeButton
+                analyzing={analyzing}
+                disabled={!note.trim()}
                 onClick={() => void analyze()}
-              >
-                Analysieren
-              </Button>
+              />
             </Box>
             {analysisError && <Alert severity="error">{analysisError}</Alert>}
             <TextField

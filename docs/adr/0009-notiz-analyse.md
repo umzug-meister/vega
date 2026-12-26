@@ -39,4 +39,5 @@ wird zusammen mit den übrigen Änderungen bestätigt.
   Prompts und Antworten werden nicht geloggt. Keine Kontakt-, Gesundheits- oder
   Sozialdaten werden aus der Notiz extrahiert.
 - Nicht mappbare Möbel bleiben im gekürzten Notiztext erhalten, damit nichts
-  verloren geht; ihre Volumenschätzung dient nur der Anzeige.
+  verloren geht. Fehlen sie im Vorschlag von Gemini, hängt das Backend sie mit
+  Anzahl an. Ihre Volumenschätzung dient nur der Anzeige.

@@ -245,7 +245,7 @@ test("Inbox draft shows disabled actions until an order is saved", async (contex
   await view.click(message);
   await view.flush();
   const generate = [...view.window.document.querySelectorAll("button")]
-    .find((button) => button.textContent?.trim() === "Generieren");
+    .find((button) => button.textContent?.trim() === "Analysieren");
   assert.ok(generate);
   await view.click(generate);
   await view.flush();

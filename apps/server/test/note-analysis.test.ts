@@ -91,7 +91,7 @@ test("mapNoteAnalysisOutput maps addresses, furniture, services and shortens the
   const packService = result.services.extras?.services.find((item) => item.catalogId === 7);
   assert.equal(packService?.quantity, 2);
   assert.equal(result.summaryNote, "Lampen optional anbieten.");
-  assert.equal(result.shortenedNote, "Vielen Dank.");
+  assert.equal(result.shortenedNote, "Vielen Dank.\n1 × Klavier");
 });
 
 test("mapNoteAnalysisOutput keeps the original note when no shortened note is returned", () => {
@@ -129,6 +129,26 @@ test("buildNoteParts embeds the note and the catalog", () => {
   assert.match(payload, /Bitte Couch einladen/u);
   assert.match(payload, /1: Couch/u);
   assert.match(payload, /service, 7: Einpacken/u);
+});
+
+test("unmatched furniture lost in the shortened note is appended once", () => {
+  const shorten = (shortenedNote: string) =>
+    mapNoteAnalysisOutput(
+      {
+        furniture: [],
+        unmatchedFurniture: [
+          { name: "Terrarium, groß", quantity: 2 },
+          { name: "Webstuhl", quantity: 1 },
+        ],
+        shortenedNote,
+      },
+      mappingContext,
+    ).shortenedNote;
+  assert.equal(shorten("Terrarium bleibt warm."), "Terrarium bleibt warm.\n1 × Webstuhl");
+  assert.equal(shorten("Ein webstuhl und zwei Terrarien, Terrarium leer."), "Ein webstuhl und zwei Terrarien, Terrarium leer.");
+  const long = shorten("x".repeat(5000));
+  assert.equal(long.length, 5000);
+  assert.ok(long.endsWith("2 × Terrarium, groß\n1 × Webstuhl"));
 });
 
 test("the system instruction requires deltas and note shortening without contact data", () => {

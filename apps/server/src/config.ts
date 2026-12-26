@@ -240,7 +240,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       'GEMINI_LOCATION muss "global" oder eine Vertex-AI-Region sein.',
     );
   }
-  const geminiModel = env.GEMINI_MODEL?.trim() || "gemini-3.1-flash-lite";
+  const geminiModel = env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite";
   if (!/^[a-z0-9][a-z0-9.-]{0,63}$/u.test(geminiModel)) {
     throw new ConfigurationError("GEMINI_MODEL", "GEMINI_MODEL enthält ungültige Zeichen.");
   }
